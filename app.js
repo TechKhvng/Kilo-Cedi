@@ -1,5 +1,5 @@
-/* KiloCedi 1.4.0. Plain JavaScript (var and functions) for older phones. */
-var VER = '1.4.0', PFX = 'kilocedi-', SFX = '-v1';
+/* KiloCedi 1.5.0. Plain JavaScript (var and functions) for older phones. */
+var VER = '1.5.0', PFX = 'kilocedi-', SFX = '-v1';
 function K(n) { return PFX + n + SFX; }
 function ld(n, d) { try { var s = localStorage.getItem(K(n)); return s ? JSON.parse(s) : d; } catch (e) { return d; } }
 function sv(n, v) {
@@ -110,6 +110,7 @@ function vHome(a) {
     card('Fuel economy (all fill-ups)', e ? c2(e.kpl) + ' km/L \u00b7 ' + c2(e.l100) + ' L/100 km' : 'Not enough data yet', '', 1) + '</div>';
   h += '<label class="chk"><input type="checkbox"' + (cfg.fx ? ' checked' : '') + ' onchange="fxSw(this.checked)"> Include fixed costs in profit' + (cfg.fx && s.fx ? ' (' + M(s.fx) + ' in this period)' : '') + '</label>';
   if (!mine(earnings, a).length && !mine(fuel, a).length) h += '<p class="empty">Nothing recorded for ' + esc(a.name) + ' yet. Add your first earnings, fuel or expense above.</p>';
+  h += '<button class="ghost" onclick="go(\'rep\')">See reports and trends</button>';
   return h;
 }
 function vEarn(a) {
@@ -205,9 +206,9 @@ function pick(k, i) {
 function vAbout() {
   return '<h1>KiloCedi</h1><p class="sub">Version ' + VER + '</p><p><b>Know what every kilometre costs you.</b></p>' +
     '<p>KiloCedi is a simple tracker for ride-hailing drivers. It shows what your vehicle really costs to run, and what you take home after fuel.</p>' +
-    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders and see what is due.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li></ul>' +
+    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders and see what is due.</li><li>See weekly and monthly reports, where your money goes, and download them as a spreadsheet.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li></ul>' +
     '<h2>Your data</h2><p>Everything stays on this phone, in this browser. There is no account, no tracking, and nothing is sent anywhere. The app works offline. Clearing your browser data, or using Reset everything, erases it, so download a backup now and then (More, then Settings).</p>' +
-    '<h2>Coming next</h2><p>Reports and a PIN lock.</p>';
+    '<h2>Coming next</h2><p>A PIN lock.</p>';
 }
 function vSet() {
   return '<h1>Settings</h1><button class="ghost" onclick="tour(0)">Take the tour again</button>' +
@@ -251,9 +252,9 @@ function saveX() {
 }
 function vMore() {
   function r(t, p) { return '<button class="ml" onclick="go(\'' + p + '\')"><span>' + t + '</span><span>\u203a</span></button>'; }
-  return '<h1>More</h1>' + r('Fixed costs', 'fix') + r('Reminders', 'rem') + r('Vehicles', 'veh') + r('Settings', 'set') + r('About', 'about');
+  return '<h1>More</h1>' + r('Reports', 'rep') + r('Fixed costs', 'fix') + r('Reminders', 'rem') + r('Vehicles', 'veh') + r('Settings', 'set') + r('About', 'about');
 }
-var VIEWS = { home: vHome, earn: vEarn, eForm: vEForm, fuel: vFuel, fForm: vFForm, veh: vVeh, vForm: vVForm, about: vAbout, set: vSet, exp: vExp, xForm: vXForm, more: vMore, fix: vFix, fxForm: vFxForm, rem: vRem, rForm: vRForm, rDone: vRDone, cats: vCats };
+var VIEWS = { home: vHome, earn: vEarn, eForm: vEForm, fuel: vFuel, fForm: vFForm, veh: vVeh, vForm: vVForm, about: vAbout, set: vSet, exp: vExp, xForm: vXForm, more: vMore, fix: vFix, fxForm: vFxForm, rem: vRem, rForm: vRForm, rDone: vRDone, cats: vCats, rep: vRep };
 
 function render(keep) {
   var y = window.pageYOffset, a = act();
@@ -267,7 +268,7 @@ function render(keep) {
 }
 var TAB = { home: 'home', earn: 'earn', eForm: 'earn', fuel: 'fuel', fForm: 'fuel', exp: 'exp', xForm: 'exp', cats: 'exp' };
 /* Fallback parent of each page, used only when the app has no record of where you came from. */
-var UP = { eForm: 'earn', fForm: 'fuel', xForm: 'exp', vForm: 'veh', fxForm: 'fix', rForm: 'rem', rDone: 'rem', cats: 'exp', fix: 'home', rem: 'home', earn: 'home', fuel: 'home', exp: 'home', more: 'home', veh: 'home', set: 'home', about: 'home' };
+var UP = { eForm: 'earn', fForm: 'fuel', xForm: 'exp', vForm: 'veh', fxForm: 'fix', rForm: 'rem', rDone: 'rem', cats: 'exp', fix: 'home', rem: 'home', earn: 'home', fuel: 'home', exp: 'home', more: 'home', veh: 'home', set: 'home', about: 'home', rep: 'home' };
 /* Pages you came from, newest last. Back returns to the last one, so Settings opened from More goes back to More,
    and Vehicles opened from Home goes back to Home. The five bottom-bar tabs start a fresh trail, and forms are never kept in it. */
 var trail = [], TABS = { home: 1, earn: 1, fuel: 1, exp: 1, more: 1 }, FORMS = { eForm: 1, fForm: 1, xForm: 1, vForm: 1, fxForm: 1, rForm: 1, rDone: 1 };
@@ -384,13 +385,15 @@ function addM(s, n) { var p = s.split('-'), d = new Date(+p[0], +p[1] - 1 + n, 1
 function curOdo(a) { return prevOdo(a, '9999-12-31'); }
 function fxDay(f) { return f.freq === 'week' ? f.amount / 7 : f.freq === 'month' ? f.amount * 12 / 365 : f.amount / 365; }
 /* Fixed costs in a period: only days from each cost's start to its end count, and days after today are not counted yet. */
-function fxCost(a, from, to) {
-  var s = 0, td = today();
+function fxShare(f, from, to) {
+  var td = today();
   if (to > td) to = td;
-  mine(fixed, a).forEach(function (f) {
-    var b = f.start > from ? f.start : from, e = f.end && f.end < to ? f.end : to;
-    if (b <= e) s += fxDay(f) * (dn(e) - dn(b) + 1);
-  });
+  var b = f.start > from ? f.start : from, e = f.end && f.end < to ? f.end : to;
+  return b <= e ? fxDay(f) * (dn(e) - dn(b) + 1) : 0;
+}
+function fxCost(a, from, to) {
+  var s = 0;
+  mine(fixed, a).forEach(function (f) { s += fxShare(f, from, to); });
   return c2(s);
 }
 function fxSw(on) { var y = window.pageYOffset; cfg.fx = !!on; sv('settings', cfg); render(); window.scrollTo(0, y); }
@@ -545,6 +548,129 @@ function catDel(i) {
   if (!confirm('Delete the category ' + o + '? Its entries move to Other.')) return;
   expenses.forEach(function (x) { if (x.cat === o) x.cat = 'Other'; });
   custom.c.splice(i, 1); sv('custom', custom); sv('expenses', expenses); render(1);
+}
+
+/* ---------- reports ---------- */
+var rp = { tab: 'sum', per: 'month', from: '', to: '', tr: 'week' };
+var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var RPER = [['week', 'This week'], ['lweek', 'Last week'], ['month', 'This month'], ['lmonth', 'Last month'], ['d30', 'Last 30 days'], ['year', 'This year'], ['all', 'All time'], ['custom', 'Pick dates']];
+function addD(s, n) { var p = s.split('-'); return ymd(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
+function monOf(s) { var p = s.split('-'); return addD(s, -((new Date(+p[0], +p[1] - 1, +p[2]).getDay() + 6) % 7)); }
+function monthSpan(y, m) { return [ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))]; }
+function dm(s) { var p = s.split('-'); return +p[2] + ' ' + MON[+p[1] - 1]; }
+/* The dates a report covers: weeks run Monday to Sunday, like the Home page. */
+function rpRange(a) {
+  var t = today(), n = new Date(), y = n.getFullYear(), m = n.getMonth(), w = monOf(t), f, e;
+  switch (rp.per) {
+    case 'week': return [w, addD(w, 6)];
+    case 'lweek': return [addD(w, -7), addD(w, -1)];
+    case 'month': return monthSpan(y, m);
+    case 'lmonth': return monthSpan(y, m - 1);
+    case 'd30': return [addD(t, -29), t];
+    case 'year': return [y + '-01-01', y + '-12-31'];
+    case 'all':
+      f = t;
+      mine(earnings, a).concat(mine(fuel, a), mine(expenses, a)).forEach(function (r) { if (r.date < f) f = r.date; });
+      return [f, t];
+  }
+  f = rp.from || t; e = rp.to || f;
+  return f <= e ? [f, e] : [e, f];
+}
+function rb(k, v, l) { return '<button class="' + (rp[k] === v ? 'on' : '') + '" onclick="rpSet(\'' + k + '\',\'' + v + '\')">' + l + '</button>'; }
+function rpSet(k, v) { rp[k] = v; render(k === 'tab' ? 0 : 1); }
+function rpPer(v) { rp.per = v; if (v === 'custom' && !rp.from) { rp.from = today(); rp.to = today(); } render(1); }
+function rpDates() { rp.from = $v('rpf'); rp.to = $v('rpt'); render(1); }
+function rpOpen(f, t) { rp.tab = 'sum'; rp.per = 'custom'; rp.from = f; rp.to = t; render(); }
+function meter(p, c) { return '<div class="meter ' + (c || '') + '"><i style="width:' + Math.max(0, Math.min(100, Math.round(p))) + '%"></i></div>'; }
+function shareRows(rows, total, c, blur) {
+  return rows.map(function (x) {
+    var p = total > 0 ? x.v / total * 100 : 0;
+    return '<div class="brow"><div class="bl"><span>' + esc(x.n) + '</span><span><b' + (blur ? ' class="amt"' : '') + '>' + M(x.v) + '</b> \u00b7 ' + Math.round(p) + '%</span></div>' + meter(p, c) + '</div>';
+  }).join('');
+}
+function vRep(a) {
+  return '<h1>Reports</h1><div class="seg">' + rb('tab', 'sum', 'Summary') + rb('tab', 'trend', 'Trends') + '</div>' + (rp.tab === 'trend' ? repTrend(a) : repSum(a));
+}
+function repSum(a) {
+  var r = rpRange(a), f = r[0], t = r[1], s = stats(a, f, t), days = Object.create(null), nd = 0, cats = Object.create(null), cr = [], src = [0, 0], cnt = 0, fu = 0, ct = 0, se, h;
+  h = '<label class="f"><span>Period</span><select onchange="rpPer(this.value)">' + RPER.map(function (o) { return '<option value="' + o[0] + '"' + (rp.per === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
+  if (rp.per === 'custom') h += '<div class="row"><label class="f"><span>From</span><input type="date" id="rpf" value="' + f + '" onchange="rpDates()"></label><label class="f"><span>To</span><input type="date" id="rpt" value="' + t + '" onchange="rpDates()"></label></div>';
+  else h += '<div class="sub">' + f + (f === t ? '' : ' to ' + t) + '</div>';
+  mine(earnings, a).forEach(function (e) {
+    if (e.date >= f && e.date <= t) { cnt++; if (!days[e.date]) { days[e.date] = 1; nd++; } src[e.src === 'own' ? 1 : 0] += e.net; }
+  });
+  mine(fuel, a).forEach(function (x) { if (x.date >= f && x.date <= t) { cnt++; fu += x.total; } });
+  mine(expenses, a).forEach(function (x) { if (x.date >= f && x.date <= t) { cnt++; cats[x.cat] = (cats[x.cat] || 0) + x.amount; } });
+  h += '<div class="grid">' + card('Net profit', sg(s.profit), (s.profit < 0 ? 'out' : 'in') + ' amt', 1) +
+    card('Net earnings', '+ ' + M(s.net), 'in amt') + card('Running costs', '\u2212 ' + M(s.cost), 'out') +
+    card('Days worked', nd ? '' + nd : '\u2014') + card('Profit per day worked', nd ? sg(s.profit / nd) : '\u2014', 'amt') +
+    card('Km driven', s.km ? s.km + ' km' : '\u2014') + card('Hours online', s.hrs ? s.hrs + ' h' : '\u2014') +
+    card('Cost per km', s.cpk == null ? '\u2014' : M(s.cpk)) + card('Profit per hour', s.pph == null ? '\u2014' : sg(s.pph), 'amt') + '</div>';
+  if (!cnt) return h + '<p class="empty">Nothing recorded in this period.</p>';
+  if (fu > 0) cr.push({ n: 'Fuel', v: fu });
+  Object.keys(cats).forEach(function (k) { if (cats[k] > 0) cr.push({ n: k, v: cats[k] }); });
+  if (s.fx > 0) cr.push({ n: 'Fixed costs', v: s.fx });
+  cr.sort(function (p, q) { return q.v - p.v; });
+  cr.forEach(function (x) { ct += x.v; });
+  h += '<h2>Where the money goes</h2>' + (cr.length ? shareRows(cr, ct, 'out') : '<p class="empty">No costs in this period.</p>');
+  se = src[0] + src[1];
+  if (se > 0) h += '<h2>Where the earnings come from</h2>' + shareRows([{ n: 'Ride-hailing app', v: src[0] }, { n: 'Own clients', v: src[1] }].filter(function (x) { return x.v > 0; }), se, 'in', 1);
+  return h + '<button class="big" onclick="repCsv()">Download as spreadsheet (CSV)</button><p class="note">Opens in Excel or Google Sheets. It lists every entry in this period for ' + esc(a.name) + '.</p>';
+}
+function repTrend(a) {
+  var wk = rp.tr !== 'month', B = [], i, f, t = today(), w = monOf(t), n = new Date(), yr = t.slice(0, 4), mx = 0, tot = 0, nb = 0, h;
+  if (wk) for (i = 7; i >= 0; i--) { f = addD(w, -7 * i); B.push([f, addD(f, 6)]); }
+  else for (i = 5; i >= 0; i--) B.push(monthSpan(n.getFullYear(), n.getMonth() - i));
+  var rows = B.map(function (b) {
+    var c = 0;
+    [earnings, fuel, expenses].forEach(function (L) { mine(L, a).forEach(function (r) { if (r.date >= b[0] && r.date <= b[1]) c++; }); });
+    return { b: b, s: stats(a, b[0], b[1]), c: c };
+  });
+  rows.forEach(function (x) { if (x.c) { nb++; tot += x.s.profit; if (Math.abs(x.s.profit) > mx) mx = Math.abs(x.s.profit); } });
+  h = '<div class="seg">' + rb('tr', 'week', 'Last 8 weeks') + rb('tr', 'month', 'Last 6 months') + '</div>';
+  if (!nb) return h + '<p class="empty">Nothing recorded yet. Add earnings, fuel or expenses and your trend appears here.</p>';
+  h += '<p class="sub">Average profit per ' + (wk ? 'week' : 'month') + ', counting only those with entries: <b class="amt">' + sg(tot / nb) + '</b></p>';
+  return h + rows.slice().reverse().map(function (x) {
+    var b = x.b, p = x.s.profit, cur = b[0] <= t && t <= b[1], open = 'rpOpen(\'' + b[0] + '\',\'' + b[1] + '\')',
+      lbl = wk ? dm(b[0]) + ' \u2013 ' + dm(b[1]) + (b[0].slice(0, 4) !== yr ? ' ' + b[0].slice(0, 4) : '') : MON[+b[0].split('-')[1] - 1] + ' ' + b[0].slice(0, 4),
+      tag = cur ? ' <span class="tag">' + (wk ? 'This week' : 'This month') + '</span>' : '';
+    if (!x.c) return '<button class="card trb" onclick="' + open + '"><div class="row"><b style="flex:1">' + lbl + tag + '</b><span class="sub">No entries</span></div></button>';
+    return '<button class="card trb" onclick="' + open + '"><div class="row"><b style="flex:1">' + lbl + tag + '</b><b class="' + (p < 0 ? 'out' : 'in') + ' amt">' + sg(p) + '</b></div>' +
+      meter(mx ? Math.abs(p) / mx * 100 : 0, p < 0 ? 'out' : 'in') +
+      '<div class="sub">Earnings <span class="amt">' + M(x.s.net) + '</span> \u00b7 Costs ' + M(x.s.cost) + (x.s.km ? ' \u00b7 ' + x.s.km + ' km' : '') + '</div></button>';
+  }).join('');
+}
+/* One CSV cell. Text that starts with = + - @ gets a leading apostrophe so a spreadsheet never runs it as a formula. */
+function cs(x, txt) {
+  if (x == null || x === '') return '';
+  var s = String(x);
+  if (txt && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function dlFile(name, text, type) {
+  try {
+    var url = URL.createObjectURL(new Blob([text], { type: type })), a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 3000);
+    return true;
+  } catch (e) { alert('This browser could not create the file.'); return false; }
+}
+function repCsv() {
+  var a = act(), r = rpRange(a), f = r[0], t = r[1], td = today(), te = t < td ? t : td, L = [], TXT = { 1: 1, 2: 1, 3: 1, 10: 1, 11: 1 };
+  function put(d, k, c, amt, li, pr, o, km, h, pl, n) { L.push({ d: d, k: k, row: [d, a.name, k, c, c2(amt).toFixed(2), li, pr, o, km, h, pl, n] }); }
+  mine(earnings, a).forEach(function (e) { if (e.date >= f && e.date <= t) put(e.date, 'Earnings', e.src === 'own' ? 'Own clients' : 'Ride-hailing app', e.net, null, null, e.odo, e.km, e.hours, '', e.note); });
+  mine(fuel, a).forEach(function (x) { if (x.date >= f && x.date <= t) put(x.date, 'Fuel', x.full ? 'Full tank' : 'Part fill', -x.total, x.litres, x.price, x.odo, null, null, x.station, x.note); });
+  mine(expenses, a).forEach(function (x) { if (x.date >= f && x.date <= t) put(x.date, 'Expense', x.cat, -x.amount, null, null, x.odo, null, null, x.shop, x.note); });
+  if (cfg.fx) mine(fixed, a).forEach(function (x) {
+    var v = fxShare(x, f, t);
+    if (v > 0) put(te, 'Fixed cost', x.name, -v, null, null, null, null, null, '', 'Share of this fixed cost for ' + f + ' to ' + te);
+  });
+  if (!L.length) return alert('There is nothing to export in this period.');
+  L.sort(function (p, q) { return p.d < q.d ? -1 : p.d > q.d ? 1 : (p.k < q.k ? -1 : 1); });
+  var hd = ['Date', 'Vehicle', 'Type', 'Category', 'Amount (' + cfg.cur + ')', 'Litres', 'Price per litre', 'Odometer', 'Km', 'Hours online', 'Place', 'Note'];
+  var lines = [hd.map(function (x) { return cs(x, 1); }).join(',')].concat(L.map(function (o) { return o.row.map(function (c, i) { return cs(c, TXT[i]); }).join(','); }));
+  var slug = a.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'report';
+  dlFile('KiloCedi-' + slug + '-' + f + '-to-' + t + '.csv', '\ufeff' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
 }
 
 /* ---------- backup and restore ---------- */
@@ -711,6 +837,7 @@ var TOUR = [
   ['Add fuel and expenses', 'Record each fill-up in Fuel: enter any two of litres, price and total, and the third is worked out. Tick Full tank and add your odometer to see your fuel economy. Use Expenses for repairs, parts, car wash, parking and more.'],
   ['Fixed costs and reminders', 'Under More, add fixed costs like insurance so your profit is fair. Add service reminders, for example oil and filter every 7,500 km, and KiloCedi shows on Home when one is due.'],
   ['Home', 'Home shows your profit, cost per km and profit per hour for today, this week, this month, or any dates you pick. Tap the eye at the top right to blur your amounts.'],
+  ['Reports', 'Under More, open Reports to see a summary for any week, month or dates you pick, where your money goes, and how each week or month compares. You can also download a report as a spreadsheet.'],
   ['Back up your data', 'Your records live only on this phone. Under More, then Settings, tap Download backup now and then. Home reminds you when a backup is due. If you lose the phone or clear the browser, restore from that file.'],
   ['All set', 'You can take this tour again any time from Settings. Safe driving!']
 ];
