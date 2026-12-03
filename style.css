@@ -7,8 +7,8 @@ header{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;p
 header button{min-width:44px;min-height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font:600 16px "Space Grotesk",Inter,sans-serif}
 #vehBtn{flex:1;text-align:left;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{max-width:560px;margin:0 auto;padding:14px 14px 8px}
-.seg{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
-.seg button{flex:1 0 auto;min-height:44px;padding:0 12px;border:1px solid var(--ln);border-radius:12px;background:var(--cd);color:var(--tx);font:inherit;white-space:nowrap}
+.seg{display:flex;gap:4px;overflow-x:auto;margin-bottom:10px}
+.seg button{flex:1 0 auto;min-height:44px;padding:0 8px;border:1px solid var(--ln);border-radius:12px;background:var(--cd);color:var(--tx);font:inherit;font-size:14px;white-space:nowrap}
 .seg .on{background:var(--ac);color:var(--ac2);border-color:var(--ac)}
 .row{display:flex;gap:10px}.row label{flex:1}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -24,7 +24,7 @@ main{max-width:560px;margin:0 auto;padding:14px 14px 8px}
 .item{display:flex;align-items:center;gap:8px;background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:10px 12px;margin:8px 0}
 .item>div:first-child{flex:1;min-width:0}
 .sub,.note,.empty{color:var(--mu);font-size:14px}
-.tag{font-size:12px;border:1px solid var(--ln);border-radius:8px;padding:1px 6px;color:var(--mu)}
+.tag{font-size:12px;border:1px solid var(--ln);border-radius:8px;padding:1px 6px;color:var(--mu);white-space:nowrap}
 .x,.sm{min-width:44px;min-height:44px;border:1px solid var(--ln);border-radius:10px;background:none;color:var(--tx);font:inherit;font-size:14px}
 .f{display:block;margin:10px 0}.f span{display:block;font-size:14px;color:var(--mu);margin-bottom:4px}
 input,select{width:100%;min-height:48px;padding:0 12px;border:1px solid var(--ln);border-radius:12px;background:var(--cd);color:var(--tx);font:inherit}
@@ -58,3 +58,4 @@ body.nobar{padding-bottom:0}body.nobar #bar{display:none}
 .rm{margin:8px 0}.rb{display:flex;gap:8px;margin-top:10px}.rb .sm{flex:1;padding:0 8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.chips .sm{padding:0 12px}
 .ml{text-align:left;gap:8px}
+@media(max-width:374px){.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible}.seg button{flex:none}}

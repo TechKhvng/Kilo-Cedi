@@ -1,5 +1,5 @@
-/* KiloCedi 1.3.1. Plain JavaScript (var and functions) for older phones. */
-var VER = '1.3.1', PFX = 'kilocedi-', SFX = '-v1';
+/* KiloCedi 1.4.0. Plain JavaScript (var and functions) for older phones. */
+var VER = '1.4.0', PFX = 'kilocedi-', SFX = '-v1';
 function K(n) { return PFX + n + SFX; }
 function ld(n, d) { try { var s = localStorage.getItem(K(n)); return s ? JSON.parse(s) : d; } catch (e) { return d; } }
 function sv(n, v) {
@@ -7,10 +7,11 @@ function sv(n, v) {
   catch (e) { alert('Storage is full or blocked, so this change may not be saved. Free some space or try another browser.'); return false; }
 }
 function arr(x) { return Array.isArray(x) ? x : []; }
+function cfgDef() { cfg.dv = 1; cfg.cur = cfg.cur || 'GH\u20b5'; cfg.per = cfg.per || 'today'; cfg.hide = !!cfg.hide; cfg.fx = cfg.fx !== false; cfg.soon = cfg.soon || 10; }
 var vehicles = arr(ld('vehicles', [])), earnings = arr(ld('earnings', [])), fuel = arr(ld('fuel', [])), expenses = arr(ld('expenses', [])), fixed = arr(ld('fixed', [])), rems = arr(ld('reminders', []));
 var cfg = ld('settings', null);
 if (!cfg || typeof cfg !== 'object') cfg = {};
-cfg.dv = 1; cfg.cur = cfg.cur || 'GH\u20b5'; cfg.per = cfg.per || 'today'; cfg.hide = !!cfg.hide; cfg.fx = cfg.fx !== false; cfg.soon = cfg.soon || 10;
+cfgDef();
 var route = 'home', typed = [];
 var FT = { petrol: 'Petrol', diesel: 'Diesel', lpg: 'LPG', other: 'Other' };
 /* Pick-list only: brands and models a driver can choose from, or add their own. Nothing depends on it. */
@@ -99,6 +100,7 @@ function vHome(a) {
   if (cfg.per === 'custom') h += '<div class="row"><label class="f"><span>From</span><input type="date" id="df" value="' + r[0] + '" onchange="setR()"></label><label class="f"><span>To</span><input type="date" id="dt" value="' + r[1] + '" onchange="setR()"></label></div>';
   else h += '<div class="sub">' + r[0] + (r[0] === r[1] ? '' : ' to ' + r[1]) + '</div>';
   h += '<div class="qa"><button class="big" onclick="go(\'fForm\')">+ Fuel</button><button class="big" onclick="go(\'eForm\')">+ Earnings</button><button class="big" onclick="go(\'xForm\')">+ Expense</button></div>';
+  h += bkNudge();
   h += remHome(a);
   h += '<div class="grid">' +
     card('Net profit', sg(s.profit), (s.profit < 0 ? 'out' : 'in') + ' amt', 1) +
@@ -180,7 +182,7 @@ function vVForm() {
     fld('Vehicle name (shown at the top of the app)', '<input type="text" id="vn" maxlength="40" autocomplete="off" placeholder="For example Toyota Corolla">') +
     fld('Fuel type', '<select id="vf"><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="lpg">LPG</option><option value="other">Other</option></select>') +
     fld('Starting odometer (km)', inp('vo', 'numeric')) +
-    '<button class="big" onclick="saveV()">Save vehicle</button>' + (first ? '' : '<button class="ghost" onclick="go(\'veh\')">Cancel</button>');
+    '<button class="big" onclick="saveV()">Save vehicle</button>' + (first ? '<p class="note">Already use KiloCedi on another phone? Restore your backup file instead.</p>' + rsBtn() : '<button class="ghost" onclick="go(\'veh\')">Cancel</button>');
 }
 /* Type-to-search lists for brand (b) and model (m), with "add new" when there is no match. */
 function sug(k) {
@@ -203,17 +205,17 @@ function pick(k, i) {
 function vAbout() {
   return '<h1>KiloCedi</h1><p class="sub">Version ' + VER + '</p><p><b>Know what every kilometre costs you.</b></p>' +
     '<p>KiloCedi is a simple tracker for ride-hailing drivers. It shows what your vehicle really costs to run, and what you take home after fuel.</p>' +
-    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders and see what is due.</li><li>Keep several vehicles and switch between them.</li></ul>' +
-    '<h2>Your data</h2><p>Everything stays on this phone, in this browser. There is no account, no tracking, and nothing is sent anywhere. The app works offline. Clearing your browser data, or using Reset everything, erases it.</p>' +
-    '<h2>Coming next</h2><p>Reports, backup and restore, and a PIN lock.</p>';
+    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders and see what is due.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li></ul>' +
+    '<h2>Your data</h2><p>Everything stays on this phone, in this browser. There is no account, no tracking, and nothing is sent anywhere. The app works offline. Clearing your browser data, or using Reset everything, erases it, so download a backup now and then (More, then Settings).</p>' +
+    '<h2>Coming next</h2><p>Reports and a PIN lock.</p>';
 }
 function vSet() {
   return '<h1>Settings</h1><button class="ghost" onclick="tour(0)">Take the tour again</button>' +
     '<h2>Service reminders</h2>' + fld('Show \u201cdue soon\u201d when this much of the interval is left (%)', inp('sset', 'numeric', ' value="' + cfg.soon + '" onchange="setSoon()"')) +
     '<p class="note">Reminders show when you open the app. A web app cannot wake your phone while it is closed.</p>' +
-    '<h2>Start over</h2><p class="note">Erases every vehicle, earnings, fuel, expense, fixed cost and reminder saved by KiloCedi on this phone, and sets the app back to how it was on first install. Other apps are not touched.</p>' +
+    bkHtml() + '<h2>Start over</h2><p class="note">Erases every vehicle, earnings, fuel, expense, fixed cost and reminder saved by KiloCedi on this phone, and sets the app back to how it was on first install. Other apps are not touched.</p>' +
     '<button class="big danger" onclick="resetAll()">Reset everything</button>' +
-    '<p class="note">More settings (PIN lock, backup and restore) arrive in later versions.</p>';
+    '<p class="note">More settings (a PIN lock) arrive in a later version.</p>';
 }
 function vExp(a) {
   var L = mine(expenses, a).sort(byDate).slice(0, 80);
@@ -253,15 +255,15 @@ function vMore() {
 }
 var VIEWS = { home: vHome, earn: vEarn, eForm: vEForm, fuel: vFuel, fForm: vFForm, veh: vVeh, vForm: vVForm, about: vAbout, set: vSet, exp: vExp, xForm: vXForm, more: vMore, fix: vFix, fxForm: vFxForm, rem: vRem, rForm: vRForm, rDone: vRDone, cats: vCats };
 
-function render() {
-  var a = act();
+function render(keep) {
+  var y = window.pageYOffset, a = act();
   if (!a && route !== 'vForm') route = 'vForm';
   $('vehBtn').textContent = a ? a.name + ' \u25be' : 'KiloCedi';
   document.body.className = (cfg.hide ? 'hide ' : '') + (a ? '' : 'nobar');
   var tb = TAB[route] || 'more';
   ['home', 'earn', 'fuel', 'exp', 'more'].forEach(function (i) { $('b-' + i).className = i === tb ? 'on' : ''; });
   $('view').innerHTML = VIEWS[route](a);
-  window.scrollTo(0, 0);
+  window.scrollTo(0, keep ? y : 0);
 }
 var TAB = { home: 'home', earn: 'earn', eForm: 'earn', fuel: 'fuel', fForm: 'fuel', exp: 'exp', xForm: 'exp', cats: 'exp' };
 /* Fallback parent of each page, used only when the app has no record of where you came from. */
@@ -283,9 +285,9 @@ function go(r) {
   try { history.replaceState({ k: 1 }, '', '#' + r); } catch (e) {}
   render();
 }
-function hideAmt() { cfg.hide = !cfg.hide; sv('settings', cfg); render(); }
-function setP(p) { cfg.per = p; sv('settings', cfg); render(); }
-function setR() { cfg.from = $v('df'); cfg.to = $v('dt'); sv('settings', cfg); render(); }
+function hideAmt() { cfg.hide = !cfg.hide; sv('settings', cfg); render(1); }
+function setP(p) { cfg.per = p; sv('settings', cfg); render(1); }
+function setR() { cfg.from = $v('df'); cfg.to = $v('dt'); sv('settings', cfg); render(1); }
 function qm() { var q = $('fq').checked; $('full').hidden = q; $('quick').hidden = !q; }
 function useV(id) { cfg.active = id; sv('settings', cfg); go('home'); }
 
@@ -305,7 +307,9 @@ function fc(n) {
 /* ---------- saving ---------- */
 function odoOk(a, d, od) {
   var pv = prevOdo(a, d);
-  return od >= pv || confirm('This odometer reading (' + od + ') is lower than an earlier one (' + pv + '). Save it anyway?');
+  if (od < pv) return confirm('This odometer reading (' + od + ') is lower than an earlier one (' + pv + '). Save it anyway?');
+  if (pv > 0 && od - pv > 3000) return confirm('This odometer reading (' + od + ') is ' + Math.round(od - pv) + ' km more than the last one (' + pv + '). Is that right? Save it anyway?');
+  return true;
 }
 function saveE() {
   var a = act(), d = $v('fd'), q = $('fq').checked, fa = num($v('ffa')), fe = num($v('ffe')) || 0, ti = num($v('fti')) || 0, net;
@@ -353,7 +357,7 @@ function del(n, id) {
   if (n === 'earnings') { earnings = earnings.filter(function (r) { return r.id !== id; }); sv('earnings', earnings); }
   else if (n === 'fuel') { fuel = fuel.filter(function (r) { return r.id !== id; }); sv('fuel', fuel); }
   else { expenses = expenses.filter(function (r) { return r.id !== id; }); sv('expenses', expenses); }
-  render();
+  render(1);
 }
 function vAct(id, k) {
   var v = vehicles.filter(function (x) { return x.id === id; })[0];
@@ -369,7 +373,7 @@ function vAct(id, k) {
     fixed = fixed.filter(function (r) { return r.v !== id; }); rems = rems.filter(function (r) { return r.v !== id; });
     sv('earnings', earnings); sv('fuel', fuel); sv('expenses', expenses); sv('fixed', fixed); sv('reminders', rems);
   }
-  sv('vehicles', vehicles); render();
+  sv('vehicles', vehicles); render(1);
 }
 
 /* ---------- fixed costs, service reminders, categories ---------- */
@@ -423,11 +427,11 @@ function saveFx() {
 function fxStop(id) {
   var f = fixed.filter(function (x) { return x.id === id; })[0];
   if (!f || !confirm('Stop ' + f.name + ' from today? Past profit figures stay as they are.')) return;
-  f.end = today(); sv('fixed', fixed); render();
+  f.end = today(); sv('fixed', fixed); render(1);
 }
 function delFx(id) {
   if (!confirm('Delete this fixed cost? It will also disappear from past profit figures.')) return;
-  fixed = fixed.filter(function (x) { return x.id !== id; }); sv('fixed', fixed); render();
+  fixed = fixed.filter(function (x) { return x.id !== id; }); sv('fixed', fixed); render(1);
 }
 
 /* Reminder status: rank 0 OK, 1 due soon, 2 overdue. With both km and months, the one closer to due decides. */
@@ -512,7 +516,7 @@ function saveRD() {
 }
 function delR(id) {
   if (!confirm('Delete this reminder?')) return;
-  rems = rems.filter(function (x) { return x.id !== id; }); sv('reminders', rems); render();
+  rems = rems.filter(function (x) { return x.id !== id; }); sv('reminders', rems); render(1);
 }
 function setSoon() {
   var n = num($v('sset'));
@@ -534,18 +538,161 @@ function catRen(i) {
   if (!n || n === o) return;
   if (cats().some(function (x) { return x !== o && x.toLowerCase() === n.toLowerCase(); })) return alert('A category with that name already exists.');
   custom.c[i] = n; expenses.forEach(function (x) { if (x.cat === o) x.cat = n; });
-  sv('custom', custom); sv('expenses', expenses); render();
+  sv('custom', custom); sv('expenses', expenses); render(1);
 }
 function catDel(i) {
   var o = custom.c[i];
   if (!confirm('Delete the category ' + o + '? Its entries move to Other.')) return;
   expenses.forEach(function (x) { if (x.cat === o) x.cat = 'Other'; });
-  custom.c.splice(i, 1); sv('custom', custom); sv('expenses', expenses); render();
+  custom.c.splice(i, 1); sv('custom', custom); sv('expenses', expenses); render(1);
+}
+
+/* ---------- backup and restore ---------- */
+var IDRE = /^[A-Za-z0-9_-]{1,40}$/, DRE = /^\d{4}-\d{2}-\d{2}$/, BKEYS = ['vehicles', 'earnings', 'fuel', 'expenses', 'fixed', 'reminders', 'custom', 'settings'];
+function okId(x) { return typeof x === 'string' && IDRE.test(x); }
+function okD(x) { if (typeof x !== 'string' || !DRE.test(x)) return false; var p = x.split('-'); return +p[1] >= 1 && +p[1] <= 12 && +p[2] >= 1 && +p[2] <= 31; }
+function nn(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
+function ss(x, n) { return typeof x === 'string' ? x.slice(0, n) : ''; }
+function hop(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function bkAge() { return okD(cfg.bk) ? dn(today()) - dn(cfg.bk) : null; }
+function canShare() {
+  try { return !!(navigator.canShare && window.File && navigator.canShare({ files: [new File(['{}'], 'KiloCedi-backup.json', { type: 'application/json' })] })); } catch (e) { return false; }
+}
+function rsBtn() { return '<button class="ghost" onclick="$(\'rf\').click()">Restore from a backup file</button><input type="file" id="rf" hidden onchange="restoreFile(this)">'; }
+function bkHtml() {
+  var g = bkAge();
+  return '<h2>Backup and restore</h2><p class="note">Everything is stored only on this phone. Download a backup file now and then, and keep it somewhere safe, such as Google Drive or WhatsApp.</p>' +
+    '<p class="note"><b>' + (g == null ? 'No backup made yet.' : 'Last backup: ' + esc(cfg.bk) + (g === 0 ? ' (today)' : g > 0 ? ' (' + g + (g === 1 ? ' day' : ' days') + ' ago)' : '')) + '</b></p>' +
+    '<button class="big" onclick="backup()">Download backup</button>' + (canShare() ? '<button class="ghost" onclick="shareBackup()">Share backup (WhatsApp, Drive\u2026)</button>' : '') + rsBtn();
+}
+/* Home reminder to back up: only once there is some data, and every 14 days. */
+function bkNudge() {
+  if (earnings.length + fuel.length + expenses.length < 5) return '';
+  var g = bkAge();
+  if (g != null && g < 14) return '';
+  return '<button class="ml" onclick="go(\'set\')"><span>Back up your data<span class="sub"> \u00b7 ' + (g == null ? 'no backup yet' : 'last backup ' + g + ' days ago') + '</span></span>' + stTag(1) + '</button>';
+}
+function backupText() {
+  var s = {}, k;
+  for (k in cfg) if (hop(cfg, k)) s[k] = cfg[k];
+  s.bk = today();
+  return JSON.stringify({ app: 'KiloCedi', format: 1, version: VER, saved: new Date().toISOString(),
+    data: { vehicles: vehicles, earnings: earnings, fuel: fuel, expenses: expenses, fixed: fixed, reminders: rems, custom: custom, settings: s } });
+}
+function bkName() { return 'KiloCedi-backup-' + today() + '.json'; }
+function markBk() { cfg.bk = today(); sv('settings', cfg); render(1); }
+function backup() {
+  try {
+    var url = URL.createObjectURL(new Blob([backupText()], { type: 'application/json' })), a = document.createElement('a');
+    a.href = url; a.download = bkName(); a.style.display = 'none'; document.body.appendChild(a); a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 3000);
+  } catch (e) { return alert('This browser could not create the backup file.'); }
+  markBk();
+}
+function shareBackup() {
+  var f;
+  try { f = new File([backupText()], bkName(), { type: 'application/json' }); } catch (e) { return alert('Sharing is not available here. Use Download backup instead.'); }
+  navigator.share({ files: [f], title: 'KiloCedi backup' }).then(markBk).catch(function (e) {
+    if (e && e.name !== 'AbortError') alert('Could not share the file. Use Download backup instead.');
+  });
+}
+/* Checks and cleans every record of a backup file, so a damaged or edited file can never break the app. */
+function cleanBackup(d) {
+  var bad = 0, vi = Object.create(null);
+  function list(x) { return Array.isArray(x) ? x : []; }
+  function each(x, fn) {
+    var out = [], seen = Object.create(null);
+    list(x).forEach(function (r) {
+      var o = r && typeof r === 'object' ? fn(r) : null;
+      if (o && !seen[o.id]) { seen[o.id] = 1; out.push(o); } else bad++;
+    });
+    return out;
+  }
+  function strs(x, n) { var o = []; list(x).forEach(function (s) { s = ss(s, n).trim(); if (s && o.indexOf(s) < 0) o.push(s); }); return o; }
+  function own(r) { return okId(r.id) && typeof r.v === 'string' && vi[r.v] === 1; }
+  var vs = each(d.vehicles, function (r) {
+    var n = ss(r.name, 40).trim();
+    if (!okId(r.id) || !n) return null;
+    return { id: r.id, name: n, brand: ss(r.brand, 40), model: ss(r.model, 40), fuel: hop(FT, r.fuel) ? r.fuel : 'petrol', odo0: nn(r.odo0) > 0 ? r.odo0 : 0, arch: !!r.arch };
+  });
+  if (vs.length && !vs.some(function (v) { return !v.arch; })) vs[0].arch = false;
+  vs.forEach(function (v) { vi[v.id] = 1; });
+  var er = each(d.earnings, function (r) {
+    if (!own(r) || !okD(r.date) || nn(r.net) == null) return null;
+    return { id: r.id, v: r.v, date: r.date, src: r.src === 'own' ? 'own' : 'app', quick: !!r.quick, fares: nn(r.fares), fees: nn(r.fees), tips: nn(r.tips), net: r.net, hours: nn(r.hours), trips: nn(r.trips), km: nn(r.km), odo: nn(r.odo), note: ss(r.note, 120) };
+  });
+  var fu = each(d.fuel, function (r) {
+    if (!own(r) || !okD(r.date) || nn(r.total) == null) return null;
+    return { id: r.id, v: r.v, date: r.date, litres: nn(r.litres), price: nn(r.price), total: r.total, odo: nn(r.odo), full: !!r.full, station: ss(r.station, 60), note: ss(r.note, 120) };
+  });
+  var ex = each(d.expenses, function (r) {
+    if (!own(r) || !okD(r.date) || nn(r.amount) == null) return null;
+    return { id: r.id, v: r.v, date: r.date, amount: r.amount, cat: ss(r.cat, 60).trim() || 'Other', odo: nn(r.odo), shop: ss(r.shop, 60), note: ss(r.note, 120) };
+  });
+  var fx = each(d.fixed, function (r) {
+    var n = ss(r.name, 40).trim();
+    if (!own(r) || !n || !(nn(r.amount) > 0) || (r.freq !== 'week' && r.freq !== 'month' && r.freq !== 'year') || !okD(r.start)) return null;
+    return { id: r.id, v: r.v, name: n, amount: r.amount, freq: r.freq, start: r.start, end: okD(r.end) ? r.end : '' };
+  });
+  var rm = each(d.reminders, function (r) {
+    var n = ss(r.name, 40).trim(), k = Math.round(nn(r.km) > 0 ? r.km : 0), mo = Math.round(nn(r.mo) > 0 ? r.mo : 0), o = nn(r.odo);
+    if (!own(r) || !n || !okD(r.date) || (k && o == null)) return null;
+    return { id: r.id, v: r.v, name: n, km: k, mo: mo, date: r.date, odo: o };
+  });
+  var c = d.custom && typeof d.custom === 'object' ? d.custom : {}, cm = c.m && typeof c.m === 'object' ? c.m : {}, cu = { b: strs(c.b, 40), c: strs(c.c, 60), m: {} };
+  Object.keys(cm).forEach(function (k) { if (k !== '__proto__' && k.length <= 40) { var l = strs(cm[k], 40); if (l.length) cu.m[k] = l; } });
+  var s = d.settings && typeof d.settings === 'object' ? d.settings : {};
+  var st = { dv: 1, per: ['today', 'week', 'month', 'custom'].indexOf(s.per) > -1 ? s.per : 'today', hide: !!s.hide, fx: s.fx !== false,
+    soon: nn(s.soon) >= 1 && s.soon <= 50 ? Math.round(s.soon) : 10, active: okId(s.active) && vi[s.active] === 1 ? s.active : '', tour: 1 };
+  if (typeof s.cur === 'string' && /^[^<>&"']{1,8}$/.test(s.cur)) st.cur = s.cur;
+  if (okD(s.from)) st.from = s.from;
+  if (okD(s.to)) st.to = s.to;
+  if (okD(s.bk)) st.bk = s.bk;
+  return { bad: bad, d: { vehicles: vs, earnings: er, fuel: fu, expenses: ex, fixed: fx, reminders: rm, custom: cu, settings: st } };
+}
+/* Writes all eight stores or none: if the phone refuses part-way, what was there before is put back. */
+function applyBackup(d) {
+  var old = {}, wrote = false, i;
+  try {
+    for (i = 0; i < BKEYS.length; i++) old[BKEYS[i]] = localStorage.getItem(K(BKEYS[i]));
+    wrote = true;
+    for (i = 0; i < BKEYS.length; i++) localStorage.setItem(K(BKEYS[i]), JSON.stringify(d[BKEYS[i]]));
+  } catch (e) {
+    if (wrote) { try { for (i = 0; i < BKEYS.length; i++) { if (old[BKEYS[i]] == null) localStorage.removeItem(K(BKEYS[i])); else localStorage.setItem(K(BKEYS[i]), old[BKEYS[i]]); } } catch (x) {} }
+    return false;
+  }
+  vehicles = d.vehicles; earnings = d.earnings; fuel = d.fuel; expenses = d.expenses; fixed = d.fixed; rems = d.reminders; custom = d.custom; cfg = d.settings; cfgDef();
+  trail = []; curR = '';
+  return true;
+}
+function restoreFile(el) {
+  var f = el.files && el.files[0];
+  if (!f) return;
+  if (f.size > 20e6) { el.value = ''; return alert('That file is too big to be a KiloCedi backup.'); }
+  var r = new FileReader();
+  r.onerror = function () { el.value = ''; alert('Could not read that file.'); };
+  r.onload = function () { el.value = ''; restoreText(String(r.result)); };
+  r.readAsText(f);
+}
+function restoreText(txt) {
+  var o, c, d, had = vehicles.length > 0, m;
+  try { o = JSON.parse(txt); } catch (e) { o = null; }
+  if (!o || o.app !== 'KiloCedi' || !o.data || typeof o.data !== 'object') return alert('That file is not a KiloCedi backup.');
+  if (o.format !== 1) return alert(typeof o.format === 'number' && o.format > 1 ? 'This backup was made by a newer version of KiloCedi. Update the app first, then try again.' : 'That file is not a KiloCedi backup.');
+  c = cleanBackup(o.data); d = c.d;
+  if (!d.vehicles.length) return alert('This backup has no vehicles in it, so nothing was restored.');
+  m = 'Restore this backup' + (typeof o.saved === 'string' ? ' (saved ' + o.saved.slice(0, 10) + ')' : '') + '? It has ' + d.vehicles.length + ' vehicle(s), ' + d.earnings.length + ' earnings, ' + d.fuel.length + ' fuel and ' + d.expenses.length + ' expense entries.' +
+    (c.bad ? ' ' + c.bad + ' damaged record(s) will be skipped.' : '') + (had ? ' This REPLACES everything now in KiloCedi on this phone.' : '');
+  if (!confirm(m)) return;
+  if (had && !confirm('Last check: your current data will be erased and replaced by this backup. Restore it?')) return;
+  if (!applyBackup(d)) return alert('Storage is full or blocked, so nothing was restored. Your current data is unchanged.');
+  alert('Backup restored.');
+  go('home');
 }
 
 /* ---------- start over and tour ---------- */
 function resetAll() {
-  if (!confirm('Erase ALL KiloCedi data on this phone (vehicles, earnings and fuel)? Other apps are not touched.')) return;
+  if (!confirm('Erase ALL KiloCedi data on this phone (vehicles, earnings, fuel, expenses and reminders)? Download a backup first if you may want it back. Other apps are not touched.')) return;
   if (!confirm('Last check: this cannot be undone. Erase everything and start over?')) return;
   try {
     var ks = [], i, k;
@@ -553,17 +700,18 @@ function resetAll() {
     ks.forEach(function (x) { localStorage.removeItem(x); });
   } catch (e) {}
   vehicles = []; earnings = []; fuel = []; expenses = []; fixed = []; rems = []; custom = { b: [], m: {}, c: [] };
-  cfg = { dv: 1, cur: 'GH\u20b5', per: 'today', hide: false, fx: true, soon: 10 };
+  cfg = {}; cfgDef();
   go('home', 1); tour(0);
 }
 var TOUR = [
   ['Welcome to KiloCedi', 'Know what every kilometre costs you. This short tour shows you around and takes under a minute.'],
-  ['Your vehicle', 'Start by adding your vehicle. Choose its brand and model, or type your own. Its name stays at the top of every screen. Tap the name to switch vehicles or add more.'],
+  ['Your vehicle', 'Start by adding your vehicle. Choose its brand and model, or type your own. Its name stays at the top of every screen. Tap the name to switch vehicles or add more. Already used KiloCedi on another phone? Restore your backup file instead of adding a vehicle.'],
   ['The bottom bar', 'Use the bar at the bottom to move around: Home, Earnings, Fuel, Expenses, and More for vehicles, settings and about.'],
   ['Add earnings', 'In Earnings, record money from the ride-hailing app or from your own clients. In quick mode you only type the net amount.'],
   ['Add fuel and expenses', 'Record each fill-up in Fuel: enter any two of litres, price and total, and the third is worked out. Tick Full tank and add your odometer to see your fuel economy. Use Expenses for repairs, parts, car wash, parking and more.'],
   ['Fixed costs and reminders', 'Under More, add fixed costs like insurance so your profit is fair. Add service reminders, for example oil and filter every 7,500 km, and KiloCedi shows on Home when one is due.'],
   ['Home', 'Home shows your profit, cost per km and profit per hour for today, this week, this month, or any dates you pick. Tap the eye at the top right to blur your amounts.'],
+  ['Back up your data', 'Your records live only on this phone. Under More, then Settings, tap Download backup now and then. Home reminds you when a backup is due. If you lose the phone or clear the browser, restore from that file.'],
   ['All set', 'You can take this tour again any time from Settings. Safe driving!']
 ];
 function tour(i) {
