@@ -1,5 +1,5 @@
-/* KiloCedi 1.5.0. Plain JavaScript (var and functions) for older phones. */
-var VER = '1.5.0', PFX = 'kilocedi-', SFX = '-v1';
+/* KiloCedi 1.6.0. Plain JavaScript (var and functions) for older phones. */
+var VER = '1.6.0', PFX = 'kilocedi-', SFX = '-v1';
 function K(n) { return PFX + n + SFX; }
 function ld(n, d) { try { var s = localStorage.getItem(K(n)); return s ? JSON.parse(s) : d; } catch (e) { return d; } }
 function sv(n, v) {
@@ -206,17 +206,15 @@ function pick(k, i) {
 function vAbout() {
   return '<h1>KiloCedi</h1><p class="sub">Version ' + VER + '</p><p><b>Know what every kilometre costs you.</b></p>' +
     '<p>KiloCedi is a simple tracker for ride-hailing drivers. It shows what your vehicle really costs to run, and what you take home after fuel.</p>' +
-    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders and see what is due.</li><li>See weekly and monthly reports, where your money goes, and download them as a spreadsheet.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li></ul>' +
-    '<h2>Your data</h2><p>Everything stays on this phone, in this browser. There is no account, no tracking, and nothing is sent anywhere. The app works offline. Clearing your browser data, or using Reset everything, erases it, so download a backup now and then (More, then Settings).</p>' +
-    '<h2>Coming next</h2><p>A PIN lock.</p>';
+    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders and see what is due.</li><li>See weekly and monthly reports, where your money goes, and download them as a spreadsheet.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li><li>Lock the app with a PIN so nobody else can see your earnings.</li></ul>' +
+    '<h2>Your data</h2><p>Everything stays on this phone, in this browser. There is no account, no tracking, and nothing is sent anywhere. The app works offline. Clearing your browser data, or using Reset everything, erases it, so download a backup now and then (More, then Settings).</p>';
 }
 function vSet() {
   return '<h1>Settings</h1><button class="ghost" onclick="tour(0)">Take the tour again</button>' +
     '<h2>Service reminders</h2>' + fld('Show \u201cdue soon\u201d when this much of the interval is left (%)', inp('sset', 'numeric', ' value="' + cfg.soon + '" onchange="setSoon()"')) +
     '<p class="note">Reminders show when you open the app. A web app cannot wake your phone while it is closed.</p>' +
-    bkHtml() + '<h2>Start over</h2><p class="note">Erases every vehicle, earnings, fuel, expense, fixed cost and reminder saved by KiloCedi on this phone, and sets the app back to how it was on first install. Other apps are not touched.</p>' +
-    '<button class="big danger" onclick="resetAll()">Reset everything</button>' +
-    '<p class="note">More settings (a PIN lock) arrive in a later version.</p>';
+    bkHtml() + pinHtml() + '<h2>Start over</h2><p class="note">Erases every vehicle, earnings, fuel, expense, fixed cost and reminder saved by KiloCedi on this phone, and sets the app back to how it was on first install. Other apps are not touched.</p>' +
+    '<button class="big danger" onclick="resetAll()">Reset everything</button>';
 }
 function vExp(a) {
   var L = mine(expenses, a).sort(byDate).slice(0, 80);
@@ -816,9 +814,86 @@ function restoreText(txt) {
   go('home');
 }
 
+/* ---------- PIN lock ---------- */
+/* A screen lock, not encryption: the PIN is stored only as a salted scrambled value in its own key, and is never put in backup files. */
+var lock = ld('lock', null), pk = null, pt = 0;
+if (!lock || typeof lock !== 'object' || typeof lock.h !== 'string' || typeof lock.s !== 'string') lock = null;
+var PT = { 'in': ['KiloCedi is locked', 'Enter your PIN to continue.'], 'new': ['Choose a PIN', 'Use 4 digits you will remember.'], rep: ['Enter the PIN again', 'This makes sure you typed it right.'] };
+function hp(p, s) {
+  var a = 0xdeadbeef, b = 0x41c6ce57, t = s + '|' + p, i, r, c;
+  for (r = 0; r < 500; r++) for (i = 0; i < t.length; i++) { c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36);
+}
+function pinOk(p) { return !!lock && hp(p, lock.s) === lock.h; }
+function pinWait() { return lock && lock.u > Date.now() ? Math.ceil((lock.u - Date.now()) / 1000) : 0; }
+function pinOpen(m, t) { pk = { m: m, b: '', a: '', t: t || '', e: '' }; pinDraw(); }
+function pinHide() { pk = null; clearTimeout(pt); var l = $('lock'); l.hidden = true; l.innerHTML = ''; }
+function pinDraw() {
+  var l = $('lock'), w, i, k = '', d = '', ti, su, ck;
+  if (!pk) return;
+  clearTimeout(pt);
+  ck = pk.m === 'in' || pk.m === 'chk';
+  w = ck ? pinWait() : 0;
+  if (w) pt = setTimeout(pinDraw, 1000);
+  if (pk.m === 'chk') { ti = 'Enter your current PIN'; su = pk.t === 'off' ? 'This turns the PIN lock off.' : 'Then you can choose a new one.'; }
+  else { ti = PT[pk.m][0]; su = PT[pk.m][1]; }
+  for (i = 0; i < 4; i++) d += '<i class="' + (i < pk.b.length ? 'on' : '') + '"></i>';
+  for (i = 1; i <= 10; i++) {
+    if (i === 10) k += '<div></div>';
+    k += '<button type="button"' + (w ? ' disabled' : '') + ' onclick="pinKey(' + (i % 10) + ')">' + (i % 10) + '</button>';
+  }
+  k += '<button type="button" class="dl" aria-label="Delete last digit"' + (w ? ' disabled' : '') + ' onclick="pinBack()">Del</button>';
+  l.hidden = false;
+  l.innerHTML = '<div class="lk" role="dialog" aria-modal="true" aria-labelledby="lkt"><h2 id="lkt">' + ti + '</h2><p class="sub">' + su + '</p>' +
+    '<div class="pd" role="img" aria-label="' + pk.b.length + ' of 4 digits entered">' + d + '</div>' +
+    '<p class="pmsg" aria-live="polite">' + esc(w ? 'Too many wrong tries. Try again in ' + w + ' seconds.' : pk.e) + '</p><div class="pad">' + k + '</div>' +
+    (pk.m === 'in' ? '<button class="ghost" onclick="pinForgot()">Forgot your PIN?</button>' : '<button class="ghost" onclick="pinHide()">Cancel</button>') + '</div>';
+}
+function pinKey(n) {
+  if (!pk || pk.b.length >= 4 || ((pk.m === 'in' || pk.m === 'chk') && pinWait())) return;
+  pk.e = ''; pk.b += n; pinDraw();
+  if (pk.b.length === 4) setTimeout(pinDone, 150);
+}
+function pinBack() { if (pk) { pk.b = pk.b.slice(0, -1); pk.e = ''; pinDraw(); } }
+function pinDone() {
+  if (!pk || pk.b.length !== 4) return;
+  var b = pk.b, m = pk.m, s;
+  pk.b = '';
+  if (m === 'new') { pk.a = b; pk.m = 'rep'; return pinDraw(); }
+  if (m === 'rep') {
+    if (b !== pk.a) { pk.m = 'new'; pk.a = ''; pk.e = 'The two PINs did not match. Choose your PIN again.'; return pinDraw(); }
+    s = uid(); lock = { s: s, h: hp(b, s), f: 0, u: 0 }; sv('lock', lock); pinHide(); return render(1);
+  }
+  if (!lock) { pinHide(); return render(1); }
+  if (!pinOk(b)) {
+    lock.f = (lock.f || 0) + 1;
+    if (lock.f >= 5) { lock.f = 0; lock.u = Date.now() + 30000; }
+    sv('lock', lock); pk.e = 'Wrong PIN. Try again.'; return pinDraw();
+  }
+  if (lock.f || lock.u) { lock.f = 0; lock.u = 0; sv('lock', lock); }
+  if (m === 'in') { pinHide(); if (!FORMS[route]) render(1); return; }
+  if (pk.t === 'off') { lock = null; try { localStorage.removeItem(K('lock')); } catch (e) {} pinHide(); return render(1); }
+  pk.m = 'new'; pk.e = ''; pinDraw();
+}
+function pinForgot() { resetAll(1); }
+function lockNow() { if (lock && !(pk && pk.m === 'in')) pinOpen('in'); }
+function pinHtml() {
+  return '<h2>PIN lock</h2><p class="note">' + (lock ? 'PIN lock is on. KiloCedi asks for your PIN each time you open the app or come back to it.' : 'Set a 4-digit PIN so nobody else can see your earnings. KiloCedi will ask for it each time you open the app or come back to it.') + '</p>' +
+    (lock ? '<button class="ghost" onclick="pinOpen(\'chk\',\'chg\')">Change PIN</button><button class="ghost" onclick="pinOpen(\'chk\',\'off\')">Turn off PIN lock</button>' : '<button class="ghost" onclick="pinOpen(\'new\')">Set a PIN</button>') +
+    '<p class="note">The PIN hides your screen from other people. It does not encrypt the data stored on this phone, and it is not included in backup files. If you forget it, the only way back in is Reset everything, then restoring your backup file.</p>';
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) lockNow(); });
+window.addEventListener('pageshow', function (e) { if (e.persisted) lockNow(); });
+document.addEventListener('keydown', function (e) {
+  if (!pk) return;
+  if (/^[0-9]$/.test(e.key || '')) pinKey(e.key); else if (e.key === 'Backspace') pinBack();
+});
+
 /* ---------- start over and tour ---------- */
-function resetAll() {
-  if (!confirm('Erase ALL KiloCedi data on this phone (vehicles, earnings, fuel, expenses and reminders)? Download a backup first if you may want it back. Other apps are not touched.')) return;
+function resetAll(f) {
+  if (!confirm(f ? 'Forgot your PIN? KiloCedi cannot recover it. The only way back in is to erase ALL KiloCedi data on this phone and start over. You can then restore your backup file, if you have one. Erase everything now?' : 'Erase ALL KiloCedi data on this phone (vehicles, earnings, fuel, expenses and reminders)? Download a backup first if you may want it back. Other apps are not touched.')) return;
   if (!confirm('Last check: this cannot be undone. Erase everything and start over?')) return;
   try {
     var ks = [], i, k;
@@ -826,7 +901,7 @@ function resetAll() {
     ks.forEach(function (x) { localStorage.removeItem(x); });
   } catch (e) {}
   vehicles = []; earnings = []; fuel = []; expenses = []; fixed = []; rems = []; custom = { b: [], m: {}, c: [] };
-  cfg = {}; cfgDef();
+  cfg = {}; cfgDef(); lock = null; pinHide();
   go('home', 1); tour(0);
 }
 var TOUR = [
@@ -839,6 +914,7 @@ var TOUR = [
   ['Home', 'Home shows your profit, cost per km and profit per hour for today, this week, this month, or any dates you pick. Tap the eye at the top right to blur your amounts.'],
   ['Reports', 'Under More, open Reports to see a summary for any week, month or dates you pick, where your money goes, and how each week or month compares. You can also download a report as a spreadsheet.'],
   ['Back up your data', 'Your records live only on this phone. Under More, then Settings, tap Download backup now and then. Home reminds you when a backup is due. If you lose the phone or clear the browser, restore from that file.'],
+  ['Lock the app', 'Under More, then Settings, you can set a 4-digit PIN so nobody else can see your earnings. KiloCedi asks for it each time you open the app or come back to it. If you forget it, the only way back in is to reset and restore your backup file, so keep a backup.'],
   ['All set', 'You can take this tour again any time from Settings. Safe driving!']
 ];
 function tour(i) {
@@ -858,11 +934,17 @@ try {
 } catch (e) {}
 window.addEventListener('popstate', function (e) {
   if (!e.state || e.state.k === 1) return;
+  if (pk) {
+    if (pk.m === 'in') { try { history.back(); } catch (x) {} }
+    else { pinHide(); try { history.pushState({ k: 1 }, '', '#' + route); } catch (x) {} }
+    return;
+  }
   var open = !$('tour').hidden, p = open ? route : up();
   if (open) tour(TOUR.length);
   if (p) { try { history.pushState({ k: 1 }, '', '#' + p); } catch (x) {} route = p; render(); }
   else { try { history.back(); } catch (x) {} }
 });
+if (lock) pinOpen('in');
 render();
 if (!cfg.tour) tour(0);
 if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });

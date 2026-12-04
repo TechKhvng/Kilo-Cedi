@@ -1,5 +1,5 @@
 /* KiloCedi service worker. Bump CACHE on every release. */
-var CACHE = 'kilocedi-v8';
+var CACHE = 'kilocedi-v9';
 var CORE = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {

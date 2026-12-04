@@ -65,3 +65,15 @@ body.nobar{padding-bottom:0}body.nobar #bar{display:none}
 .meter.in i{background:var(--in)}.meter.out i{background:var(--out)}
 .trb{display:block;width:100%;margin:8px 0;text-align:left;font:inherit;color:var(--tx)}
 .trb .meter{margin:8px 0 6px}
+#lock{position:fixed;top:0;right:0;bottom:0;left:0;z-index:30;display:flex;align-items:center;justify-content:center;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:var(--bg)}
+#lock[hidden]{display:none}
+.lk{width:100%;max-width:320px;text-align:center}
+.pd{display:flex;gap:16px;justify-content:center;margin:20px 0 6px}
+.pd i{width:16px;height:16px;border:2px solid var(--ac);border-radius:50%}
+.pd i.on{background:var(--ac)}
+.pmsg{min-height:44px;margin:4px 0 6px;color:var(--out);font-size:14px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 8px}
+.pad button{min-height:64px;border:1px solid var(--ln);border-radius:16px;background:var(--cd);color:var(--tx);font:600 24px "Space Grotesk",Inter,system-ui,sans-serif}
+.pad button.dl{font-size:16px;color:var(--mu)}
+.pad button:active{background:var(--ln)}
+.pad button:disabled{opacity:.4}
