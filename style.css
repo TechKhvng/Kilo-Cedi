@@ -77,3 +77,5 @@ body.nobar{padding-bottom:0}body.nobar #bar{display:none}
 .pad button.dl{font-size:16px;color:var(--mu)}
 .pad button:active{background:var(--ln)}
 .pad button:disabled{opacity:.4}
+.item .ed{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;color:var(--tx);font:inherit;text-align:left}
+.ed .sub{display:block}
