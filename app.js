@@ -1,5 +1,5 @@
-/* KiloCedi 1.8.0. Plain JavaScript (var and functions) for older phones. */
-var VER = '1.8.0', PFX = 'kilocedi-', SFX = '-v1';
+/* KiloCedi 1.8.1. Plain JavaScript (var and functions) for older phones. */
+var VER = '1.8.1', PFX = 'kilocedi-', SFX = '-v1';
 function K(n) { return PFX + n + SFX; }
 function ld(n, d) { try { var s = localStorage.getItem(K(n)); return s ? JSON.parse(s) : d; } catch (e) { return d; } }
 function sv(n, v) {
@@ -550,7 +550,7 @@ function vRDone(a) {
     fld('Cost (optional). It is saved as an expense.', inp('xa')) + sel + bt;
 }
 function saveRD() {
-  var a = act(), r = curRem(a), d = $v('rd'), o = num($v('ro')), amt = num($v('xa'));
+  var a = act(), r = curRem(a), d = $v('rd'), o = $('ro') ? num($v('ro')) : null, amt = num($v('xa'));
   if (!r) return go('rem');
   if (!d) return alert('Choose a date.');
   if (r.ex) {
@@ -596,9 +596,9 @@ function catRen(i) {
   sv('custom', custom); sv('expenses', expenses); render(1);
 }
 function catDel(i) {
-  var o = custom.c[i];
-  if (!confirm('Delete the category ' + o + '? Its entries move to Other.')) return;
-  expenses.forEach(function (x) { if (x.cat === o) x.cat = 'Other'; });
+  var o = custom.c[i], bi = DCAT.indexOf(o) > -1;
+  if (!confirm(bi ? 'Remove your own copy of ' + o + '? It is also a built-in category, so its entries stay as they are.' : 'Delete the category ' + o + '? Its entries move to Other.')) return;
+  if (!bi) expenses.forEach(function (x) { if (x.cat === o) x.cat = 'Other'; });
   custom.c.splice(i, 1); sv('custom', custom); sv('expenses', expenses); render(1);
 }
 
