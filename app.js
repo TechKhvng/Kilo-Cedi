@@ -1,5 +1,5 @@
-/* KiloCedi 1.7.0. Plain JavaScript (var and functions) for older phones. */
-var VER = '1.7.0', PFX = 'kilocedi-', SFX = '-v1';
+/* KiloCedi 1.8.0. Plain JavaScript (var and functions) for older phones. */
+var VER = '1.8.0', PFX = 'kilocedi-', SFX = '-v1';
 function K(n) { return PFX + n + SFX; }
 function ld(n, d) { try { var s = localStorage.getItem(K(n)); return s ? JSON.parse(s) : d; } catch (e) { return d; } }
 function sv(n, v) {
@@ -7,7 +7,7 @@ function sv(n, v) {
   catch (e) { alert('Storage is full or blocked, so this change may not be saved. Free some space or try another browser.'); return false; }
 }
 function arr(x) { return Array.isArray(x) ? x : []; }
-function cfgDef() { cfg.dv = 1; cfg.cur = cfg.cur || 'GH\u20b5'; cfg.per = cfg.per || 'today'; cfg.hide = !!cfg.hide; cfg.fx = cfg.fx !== false; cfg.soon = cfg.soon || 10; }
+function cfgDef() { cfg.dv = 1; cfg.cur = cfg.cur || 'GH\u20b5'; cfg.per = cfg.per || 'today'; cfg.hide = !!cfg.hide; cfg.fx = cfg.fx !== false; cfg.soon = cfg.soon || 10; cfg.sd = cfg.sd || 30; }
 var vehicles = arr(ld('vehicles', [])), earnings = arr(ld('earnings', [])), fuel = arr(ld('fuel', [])), expenses = arr(ld('expenses', [])), fixed = arr(ld('fixed', [])), rems = arr(ld('reminders', []));
 var cfg = ld('settings', null);
 if (!cfg || typeof cfg !== 'object') cfg = {};
@@ -23,8 +23,8 @@ CARS.split(';').forEach(function (x) { var q = x.split(':'); CM[q[0]] = q[1].spl
 function az(l) { return l.sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }); }
 function brands() { return az(Object.keys(CM).concat(custom.b)); }
 function models(b) { return az((CM[b] || []).concat(arr(custom.m[b]))); }
-var DCAT = ['Oil and filters', 'Tyres', 'Brakes', 'Battery', 'Repairs', 'Parts', 'Servicing', 'Car wash', 'Parking and tolls', 'Fines', 'Other'];
-function cats() { return DCAT.concat(custom.c); }
+var DCAT = ['Oil and filters', 'Tyres', 'Brakes', 'Battery', 'Repairs', 'Parts', 'Servicing', 'Insurance', 'Roadworthy', 'Car wash', 'Parking and tolls', 'Fines', 'Other'];
+function cats() { var l = DCAT.slice(); custom.c.forEach(function (c) { if (l.indexOf(c) < 0) l.push(c); }); return l; }
 
 function $(i) { return document.getElementById(i); }
 function $v(i) { return $(i).value; }
@@ -228,12 +228,12 @@ function pick(k, i) {
 function vAbout() {
   return '<h1>KiloCedi</h1><p class="sub">Version ' + VER + '</p><p><b>Know what every kilometre costs you.</b></p>' +
     '<p>KiloCedi is a simple tracker for ride-hailing drivers. It shows what your vehicle really costs to run, and what you take home after fuel.</p>' +
-    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders and see what is due.</li><li>See weekly and monthly reports, where your money goes, and download them as a spreadsheet.</li><li>Fix a mistake by tapping an entry to edit it, and look back at any month.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li><li>Lock the app with a PIN so nobody else can see your earnings.</li></ul>' +
+    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders, and expiry reminders for insurance and roadworthy, and see what is due.</li><li>See weekly and monthly reports, where your money goes, and download them as a spreadsheet.</li><li>Fix a mistake by tapping an entry to edit it, and look back at any month.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li><li>Lock the app with a PIN so nobody else can see your earnings.</li></ul>' +
     '<h2>Your data</h2><p>Everything stays on this phone, in this browser. There is no account, no tracking, and nothing is sent anywhere. The app works offline. Clearing your browser data, or using Reset everything, erases it, so download a backup now and then (More, then Settings).</p>';
 }
 function vSet() {
   return '<h1>Settings</h1><button class="ghost" onclick="tour(0)">Take the tour again</button>' +
-    '<h2>Service reminders</h2>' + fld('Show \u201cdue soon\u201d when this much of the interval is left (%)', inp('sset', 'numeric', ' value="' + cfg.soon + '" onchange="setSoon()"')) +
+    '<h2>Service reminders</h2>' + fld('Show \u201cdue soon\u201d when this much of the interval is left (%)', inp('sset', 'numeric', ' value="' + cfg.soon + '" onchange="setSoon()"')) + fld('Warn me this many days before insurance or roadworthy expires', inp('ssd', 'numeric', ' value="' + cfg.sd + '" onchange="setSd()"')) +
     '<p class="note">Reminders show when you open the app. A web app cannot wake your phone while it is closed.</p>' +
     bkHtml() + pinHtml() + '<h2>Start over</h2><p class="note">Erases every vehicle, earnings, fuel, expense, fixed cost and reminder saved by KiloCedi on this phone, and sets the app back to how it was on first install. Other apps are not touched.</p>' +
     '<button class="big danger" onclick="resetAll()">Reset everything</button>';
@@ -467,7 +467,8 @@ function delFx(id) {
 
 /* Reminder status: rank 0 OK, 1 due soon, 2 overdue. With both km and months, the one closer to due decides. */
 function remSt(a, r) {
-  var o = { rank: 0, parts: [], none: !r.km && !r.mo }, sm = (cfg.soon || 10) / 100;
+  var o = { rank: 0, parts: [], none: !r.km && !r.mo && !r.ex }, sm = (cfg.soon || 10) / 100;
+  if (r.ex) { var xd = dn(r.ex) - dn(today()); o.parts.push(xd < 0 ? -xd + ' days over' : xd === 0 ? 'Expires today' : xd + ' days left'); o.rank = xd < 0 ? 2 : xd <= (cfg.sd || 30) ? 1 : 0; return o; }
   if (o.none) return o;
   function chk(left, total, txt) { var k = left < 0 ? 2 : total > 0 && left / total <= sm ? 1 : 0; o.parts.push(txt); if (k > o.rank) o.rank = k; }
   if (r.km) { var l = r.odo + r.km - curOdo(a); chk(l, r.km, l < 0 ? Math.round(-l) + ' km over' : Math.round(l) + ' km left'); }
@@ -495,50 +496,71 @@ function vRem(a) {
     var r = x.r, s = x.s;
     return '<div class="card rm"><div class="row"><b style="flex:1">' + esc(r.name) + '</b>' + (s.none ? '' : stTag(s.rank)) + '</div>' +
       '<div>' + (s.none ? 'Check when worn' : s.parts.join(' \u00b7 ')) + '</div>' +
-      '<div class="sub">Last done ' + r.date + (r.odo != null ? ' at ' + r.odo + ' km' : '') + '</div>' +
-      '<div class="rb"><button class="sm" onclick="rDone(\'' + r.id + '\')">Mark as done</button><button class="sm" onclick="rEdit(\'' + r.id + '\')">Edit</button><button class="sm" onclick="delR(\'' + r.id + '\')">Delete</button></div></div>';
+      '<div class="sub">' + (r.ex ? 'Expires ' + r.ex : 'Last done ' + r.date + (r.odo != null ? ' at ' + r.odo + ' km' : '')) + '</div>' +
+      '<div class="rb"><button class="sm" onclick="rDone(\'' + r.id + '\')">' + (r.ex ? 'Renewed' : 'Mark as done') + '</button><button class="sm" onclick="rEdit(\'' + r.id + '\')">Edit</button><button class="sm" onclick="delR(\'' + r.id + '\')">Delete</button></div></div>';
   }).join('');
 }
+function rxSw() { var x = $('rx').checked; $('rxd').hidden = !x; $('rint').hidden = x; }
+function rChip(n, x) { $('rn').value = n; $('rx').checked = !!x; rxSw(); }
 function rEdit(id) { curR = id; go('rForm'); }
 function rDone(id) { curR = id; go('rDone'); }
 function curRem(a) { return mine(rems, a).filter(function (x) { return x.id === curR; })[0]; }
 function vRForm(a) {
-  var r = curRem(a) || {}, nw = !r.id;
-  var chips = nw ? '<div class="chips">' + ['Oil and filter', 'Tyres', 'Brakes', 'Battery', 'Servicing'].map(function (x) {
-    return '<button type="button" class="sm" onclick="$(\'rn\').value=\'' + x + '\'">' + x + '</button>'; }).join('') + '</div>' : '';
+  var r = curRem(a) || {}, nw = !r.id, x = !!r.ex;
+  var chips = nw ? '<div class="chips">' + [['Oil and filter', 0], ['Tyres', 0], ['Brakes', 0], ['Battery', 0], ['Servicing', 0], ['Insurance', 1], ['Roadworthy', 1]].map(function (c) {
+    return '<button type="button" class="sm" onclick="rChip(\'' + c[0] + '\',' + c[1] + ')">' + c[0] + '</button>'; }).join('') + '</div>' : '';
   return '<h1>' + (nw ? 'Add reminder' : 'Edit reminder') + '</h1><div>' +
     fld('Name', '<input type="text" id="rn" maxlength="40" placeholder="For example Oil and filter" value="' + esc(r.name || '') + '">') + chips +
-    '<p class="note">Leave both intervals empty for parts you change only when worn, like tyres and brakes. Follow your owner\u2019s manual or your mechanic\u2019s advice for the intervals.</p>' +
+    '<label class="chk"><input type="checkbox" id="rx" onchange="rxSw()"' + (x ? ' checked' : '') + '> Expires on a date (insurance, roadworthy)</label>' +
+    '<div id="rxd"' + (x ? '' : ' hidden') + '>' + fld('Expiry date', '<input type="date" id="rxe"' + vl(r.ex) + '>') + '<p class="note">KiloCedi warns you ' + cfg.sd + ' days before. You can change this in Settings.</p></div>' +
+    '<div id="rint"' + (x ? ' hidden' : '') + '><p class="note">Leave both intervals empty for parts you change only when worn, like tyres and brakes. Follow your owner\u2019s manual or your mechanic\u2019s advice for the intervals.</p>' +
     fld('Every how many km? (optional)', inp('rk', 'numeric', ' value="' + (r.km || '') + '"')) +
     fld('Or every how many months? (optional)', inp('rmo', 'numeric', ' value="' + (r.mo || '') + '"')) +
     fld('Last done on', '<input type="date" id="rd" value="' + (r.date || today()) + '">') +
-    fld('Odometer when last done (km)', inp('ro', 'numeric', ' value="' + (r.odo != null ? r.odo : curOdo(a)) + '"')) +
+    fld('Odometer when last done (km)', inp('ro', 'numeric', ' value="' + (r.odo != null ? r.odo : curOdo(a)) + '"')) + '</div>' +
     '<button class="big" onclick="saveR()">Save</button><button class="ghost" onclick="go(\'rem\')">Cancel</button></div>';
 }
 function saveR() {
   var a = act(), n = $v('rn').trim(), k = num($v('rk')), mo = num($v('rmo')), d = $v('rd'), o = num($v('ro'));
   if (!n) return alert('Enter a name for the reminder.');
+  if ($('rx').checked) {
+    var ex = $v('rxe'), rr = curRem(a), q = { name: n, km: 0, mo: 0, ex: ex, date: rr && rr.date ? rr.date : today(), odo: null };
+    if (!ex) return alert('Choose the date it expires.');
+    if (rr) upd(rr, q); else { q.id = uid(); q.v = a.id; rems.push(q); }
+    sv('reminders', rems); return go('rem');
+  }
   if (!d) return alert('Choose the date it was last done.');
   k = k > 0 ? Math.round(k) : 0; mo = mo > 0 ? Math.round(mo) : 0;
   if (k && o == null) return alert('Enter the odometer reading when it was last done.');
   var r = curRem(a);
-  if (r) { r.name = n; r.km = k; r.mo = mo; r.date = d; r.odo = o; }
+  if (r) { r.name = n; r.km = k; r.mo = mo; r.date = d; r.odo = o; r.ex = ''; }
   else rems.push({ id: uid(), v: a.id, name: n, km: k, mo: mo, date: d, odo: o });
   sv('reminders', rems); go('rem');
 }
 function vRDone(a) {
   var r = curRem(a);
   if (!r) { route = 'rem'; return vRem(a); }
+  var sel = fld('Expense category', '<select id="xc">' + cats().map(function (c) { return '<option' + (c.toLowerCase().indexOf(r.name.toLowerCase()) === 0 ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>'),
+    bt = '<button class="big" onclick="saveRD()">Save</button><button class="ghost" onclick="go(\'rem\')">Cancel</button>';
+  if (r.ex) return '<h1>Renewed</h1><p><b>' + esc(r.name) + '</b></p>' + fld('Date renewed', '<input type="date" id="rd" value="' + today() + '">') +
+    fld('New expiry date', '<input type="date" id="rxe" value="' + addM(today(), 12) + '">') + '<p class="note">Check this date against your new certificate.</p>' +
+    fld('Amount paid (optional). It is saved as an expense.', inp('xa')) + '<p class="note">Enter what you paid this time, since the price can change.</p>' + sel + bt;
   return '<h1>Mark as done</h1><p><b>' + esc(r.name) + '</b></p>' + fld('Date', '<input type="date" id="rd" value="' + today() + '">') +
     fld('Odometer now (km)', inp('ro', 'numeric', ' value="' + curOdo(a) + '"')) +
-    fld('Cost (optional). It is saved as an expense.', inp('xa')) +
-    fld('Expense category', '<select id="xc">' + cats().map(function (c) { return '<option' + (c.toLowerCase().indexOf(r.name.toLowerCase()) === 0 ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>') +
-    '<button class="big" onclick="saveRD()">Save</button><button class="ghost" onclick="go(\'rem\')">Cancel</button>';
+    fld('Cost (optional). It is saved as an expense.', inp('xa')) + sel + bt;
 }
 function saveRD() {
   var a = act(), r = curRem(a), d = $v('rd'), o = num($v('ro')), amt = num($v('xa'));
   if (!r) return go('rem');
   if (!d) return alert('Choose a date.');
+  if (r.ex) {
+    var ne = $v('rxe');
+    if (!ne) return alert('Choose the new expiry date.');
+    if (ne <= d) return alert('The new expiry date must be after the date renewed.');
+    r.ex = ne; r.date = d;
+    if (amt != null && amt > 0) { expenses.push({ id: uid(), v: a.id, date: d, amount: c2(amt), cat: $v('xc'), odo: null, shop: '', note: r.name }); sv('expenses', expenses); }
+    sv('reminders', rems); return go('rem');
+  }
   if (r.km && o == null) return alert('Enter the odometer reading.');
   if (o != null && !odoOk(a, d, o)) return;
   r.date = d; r.odo = o;
@@ -553,6 +575,8 @@ function setSoon() {
   var n = num($v('sset'));
   cfg.soon = n >= 1 && n <= 50 ? Math.round(n) : 10; $('sset').value = cfg.soon; sv('settings', cfg);
 }
+
+function setSd() { var n = num($v('ssd')); cfg.sd = n >= 1 && n <= 365 ? Math.round(n) : 30; $('ssd').value = cfg.sd; sv('settings', cfg); }
 
 /* Categories you created: rename, or delete (entries move to Other). */
 function vCats() {
@@ -792,13 +816,13 @@ function cleanBackup(d) {
   var rm = each(d.reminders, function (r) {
     var n = ss(r.name, 40).trim(), k = Math.round(nn(r.km) > 0 ? r.km : 0), mo = Math.round(nn(r.mo) > 0 ? r.mo : 0), o = nn(r.odo);
     if (!own(r) || !n || !okD(r.date) || (k && o == null)) return null;
-    return { id: r.id, v: r.v, name: n, km: k, mo: mo, date: r.date, odo: o };
+    return { id: r.id, v: r.v, name: n, km: k, mo: mo, date: r.date, odo: o, ex: okD(r.ex) ? r.ex : '' };
   });
   var c = d.custom && typeof d.custom === 'object' ? d.custom : {}, cm = c.m && typeof c.m === 'object' ? c.m : {}, cu = { b: strs(c.b, 40), c: strs(c.c, 60), m: {} };
   Object.keys(cm).forEach(function (k) { if (k !== '__proto__' && k.length <= 40) { var l = strs(cm[k], 40); if (l.length) cu.m[k] = l; } });
   var s = d.settings && typeof d.settings === 'object' ? d.settings : {};
   var st = { dv: 1, per: ['today', 'week', 'month', 'custom'].indexOf(s.per) > -1 ? s.per : 'today', hide: !!s.hide, fx: s.fx !== false,
-    soon: nn(s.soon) >= 1 && s.soon <= 50 ? Math.round(s.soon) : 10, active: okId(s.active) && vi[s.active] === 1 ? s.active : '', tour: 1 };
+    soon: nn(s.soon) >= 1 && s.soon <= 50 ? Math.round(s.soon) : 10, sd: nn(s.sd) >= 1 && s.sd <= 365 ? Math.round(s.sd) : 30, active: okId(s.active) && vi[s.active] === 1 ? s.active : '', tour: 1 };
   if (typeof s.cur === 'string' && /^[^<>&"']{1,8}$/.test(s.cur)) st.cur = s.cur;
   if (okD(s.from)) st.from = s.from;
   if (okD(s.to)) st.to = s.to;
@@ -941,7 +965,7 @@ var TOUR = [
   ['The bottom bar', 'Use the bar at the bottom to move around: Home, Earnings, Fuel, Expenses, and More for vehicles, settings and about.'],
   ['Add earnings', 'In Earnings, record money from the ride-hailing app or from your own clients. In quick mode you only type the net amount. Made a mistake? Tap the entry to edit it.'],
   ['Add fuel and expenses', 'Record each fill-up in Fuel: enter any two of litres, price and total, and the third is worked out. Tick Full tank and add your odometer to see your fuel economy. Use Expenses for repairs, parts, car wash, parking and more.'],
-  ['Fixed costs and reminders', 'Under More, add fixed costs like insurance so your profit is fair. Add service reminders, for example oil and filter every 7,500 km, and KiloCedi shows on Home when one is due.'],
+  ['Fixed costs and reminders', 'Under More, add fixed costs like insurance so your profit is fair. Add service reminders, for example oil and filter every 7,500 km, and KiloCedi shows on Home when one is due. For insurance and roadworthy, enter the expiry date and KiloCedi warns you before it runs out.'],
   ['Home', 'Home shows your profit, cost per km and profit per hour for today, this week, this month, or any dates you pick. Tap the eye at the top right to blur your amounts.'],
   ['Reports', 'Under More, open Reports to see a summary for any week, month or dates you pick, where your money goes, and how each week or month compares. You can also download a report as a spreadsheet.'],
   ['Back up your data', 'Your records live only on this phone. Under More, then Settings, tap Download backup now and then. Home reminds you when a backup is due. If you lose the phone or clear the browser, restore from that file.'],
