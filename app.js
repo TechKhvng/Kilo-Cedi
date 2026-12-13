@@ -1,5 +1,5 @@
-/* KiloCedi 1.8.1. Plain JavaScript (var and functions) for older phones. */
-var VER = '1.8.1', PFX = 'kilocedi-', SFX = '-v1';
+/* KiloCedi 1.11.0. Plain JavaScript (var and functions) for older phones. */
+var VER = '1.11.0', PFX = 'kilocedi-', SFX = '-v1';
 function K(n) { return PFX + n + SFX; }
 function ld(n, d) { try { var s = localStorage.getItem(K(n)); return s ? JSON.parse(s) : d; } catch (e) { return d; } }
 function sv(n, v) {
@@ -7,7 +7,7 @@ function sv(n, v) {
   catch (e) { alert('Storage is full or blocked, so this change may not be saved. Free some space or try another browser.'); return false; }
 }
 function arr(x) { return Array.isArray(x) ? x : []; }
-function cfgDef() { cfg.dv = 1; cfg.cur = cfg.cur || 'GH\u20b5'; cfg.per = cfg.per || 'today'; cfg.hide = !!cfg.hide; cfg.fx = cfg.fx !== false; cfg.soon = cfg.soon || 10; cfg.sd = cfg.sd || 30; }
+function cfgDef() { cfg.dv = 1; cfg.cur = cfg.cur || 'GH\u20b5'; cfg.per = cfg.per || 'today'; cfg.hide = !!cfg.hide; cfg.fx = cfg.fx !== false; cfg.soon = cfg.soon || 10; cfg.sd = cfg.sd || 30; cfg.tgd = +cfg.tgd > 0 ? +cfg.tgd : 0; cfg.tgw = +cfg.tgw > 0 ? +cfg.tgw : 0; cfg.tgm = +cfg.tgm > 0 ? +cfg.tgm : 0; cfg.mg = cfg.mg >= 0 && cfg.mg <= 500 ? +cfg.mg : 30; }
 var vehicles = arr(ld('vehicles', [])), earnings = arr(ld('earnings', [])), fuel = arr(ld('fuel', [])), expenses = arr(ld('expenses', [])), fixed = arr(ld('fixed', [])), rems = arr(ld('reminders', []));
 var cfg = ld('settings', null);
 if (!cfg || typeof cfg !== 'object') cfg = {};
@@ -63,14 +63,15 @@ function prevOdo(a, d, skip) {
   return m;
 }
 
+var ES = [], fpre = false, shd = null, DK = {};
 /* Fuel economy: only between consecutive full fill-ups that both have litres and an odometer reading. */
 function eco(a) {
   var L = mine(fuel, a).slice().sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : (x.odo || 0) - (y.odo || 0); });
-  var last = null, part = 0, bad = false, km = 0, li = 0;
+  var last = null, part = 0, bad = false, km = 0, li = 0; ES = [];
   L.forEach(function (f) {
     var ok = f.full && f.litres && f.odo != null;
     if (ok) {
-      if (last && !bad && f.odo > last.odo) { km += f.odo - last.odo; li += part + f.litres; }
+      if (last && !bad && f.odo > last.odo) { km += f.odo - last.odo; li += part + f.litres; ES.push({ d: f.date, kpl: (f.odo - last.odo) / (part + f.litres) }); }
       last = f; part = 0; bad = false;
     } else if (f.full) { last = null; part = 0; bad = false; }
     else if (last) { if (f.litres) part += f.litres; else bad = true; }
@@ -121,6 +122,7 @@ function vHome(a) {
   if (cfg.per === 'custom') h += '<div class="row"><label class="f"><span>From</span><input type="date" id="df" value="' + r[0] + '" onchange="setR()"></label><label class="f"><span>To</span><input type="date" id="dt" value="' + r[1] + '" onchange="setR()"></label></div>';
   else h += '<div class="sub">' + r[0] + (r[0] === r[1] ? '' : ' to ' + r[1]) + '</div>';
   h += '<div class="qa"><button class="big" onclick="go(\'fForm\')">+ Fuel</button><button class="big" onclick="go(\'eForm\')">+ Earnings</button><button class="big" onclick="go(\'xForm\')">+ Expense</button></div>';
+  h += shHome(a);
   h += bkNudge();
   h += remHome(a);
   h += '<div class="grid">' +
@@ -130,6 +132,7 @@ function vHome(a) {
     card('Cost per km', s.cpk == null ? '\u2014' : M(s.cpk)) + card('Profit per hour', s.pph == null ? '\u2014' : sg(s.pph), 'amt') +
     card('Trips', s.tr ? '' + s.tr : '\u2014') + card('Earnings per trip', s.ept == null ? '\u2014' : M(s.ept), 'amt') +
     card('Fuel economy (all fill-ups)', e ? c2(e.kpl) + ' km/L \u00b7 ' + c2(e.l100) + ' L/100 km' : 'Not enough data yet', '', 1) + '</div>';
+  h += tgHome(s);
   h += '<label class="chk"><input type="checkbox"' + (cfg.fx ? ' checked' : '') + ' onchange="fxSw(this.checked)"> Include fixed costs in profit' + (cfg.fx && s.fx ? ' (' + M(s.fx) + ' in this period)' : '') + '</label>';
   if (!mine(earnings, a).length && !mine(fuel, a).length) h += '<p class="empty">Nothing recorded for ' + esc(a.name) + ' yet. Add your first earnings, fuel or expense above.</p>';
   h += '<button class="ghost" onclick="go(\'rep\')">See reports and trends</button>';
@@ -146,22 +149,22 @@ function vEarn(a) {
   }).join('');
 }
 function vEForm(a) {
-  var e = edRec('earnings', mine(earnings, a)), q = !!(e && e.quick);
+  var e = edRec('earnings', mine(earnings, a)), q = !!(e && e.quick), s = !e && shd ? shd : null;
   return '<h1>' + (e ? 'Edit earnings' : 'Add earnings') + '</h1><div>' +
-    fld('Date', '<input type="date" id="fd" value="' + (e ? e.date : today()) + '">') +
+    fld('Date', '<input type="date" id="fd" value="' + (e ? e.date : s ? s.date : today()) + '">') +
     fld('Source', '<select id="fs"><option value="app">Ride-hailing app</option><option value="own"' + (e && e.src === 'own' ? ' selected' : '') + '>Own clients</option></select>') +
     '<label class="chk"><input type="checkbox" id="fq" onchange="qm()"' + (q ? ' checked' : '') + '> Quick mode: enter only the net amount</label>' +
     '<div id="full"' + (q ? ' hidden' : '') + '>' + fld('Total fares (' + cfg.cur + ')', inp('ffa', 0, vl(e && !q ? e.fares : ''))) + fld('Commission and fees (optional)', inp('ffe', 0, vl(e && !q ? e.fees || '' : ''))) + fld('Tips (optional)', inp('fti', 0, vl(e && !q ? e.tips || '' : ''))) + '</div>' +
     '<div id="quick"' + (q ? '' : ' hidden') + '>' + fld('Net amount received (' + cfg.cur + ')', inp('fn', 0, vl(e && q ? e.net : ''))) + '</div>' +
-    fld('Hours online (optional)', inp('fh', 0, vl(e && e.hours))) + fld('Number of trips (optional)', inp('ftr', 'numeric', vl(e && e.trips))) +
-    fld('Km driven (optional)', inp('fk', 0, vl(e && e.km))) + fld('Odometer at end of day (optional)', inp('fo', 'numeric', vl(e && e.odo))) +
+    fld('Hours online (optional)', inp('fh', 0, vl(e ? e.hours : s && s.hours))) + fld('Number of trips (optional)', inp('ftr', 'numeric', vl(e && e.trips))) +
+    fld('Km driven (optional)', inp('fk', 0, vl(e ? (!e.ka ? e.km : '') : s && s.km))) + fld('Odometer at end of day (optional)', inp('fo', 'numeric', vl(e ? e.odo : s && s.odo))) +
     fld('Note (optional)', '<input type="text" id="fnote" maxlength="120"' + vl(e && e.note) + '>') +
     '<p class="note">If a day has more than one entry, enter hours and km on one of them only. If you leave km empty, it is worked out from the odometer.</p>' + fbt(e, 'saveE', 'earn');
 }
 function vFuel(a) {
   var L = mine(fuel, a).sort(byDate), e = eco(a), H, h = '<h1>Fuel</h1><button class="big" onclick="go(\'fForm\')">+ Add fuel</button>';
   h += '<div class="card eco"><div class="lbl">Fuel economy</div><div class="val">' + (e ? c2(e.kpl) + ' km/L \u00b7 ' + c2(e.l100) + ' L/100 km' : 'Not enough data yet') + '</div>' +
-    (e ? '' : '<div class="sub">Needs two full-tank fill-ups with litres and odometer.</div>') + '</div>';
+    (e ? '' : '<div class="sub">Needs two full-tank fill-ups with litres and odometer.</div>') + '</div>' + ecoTrend();
   if (!L.length) return h + '<p class="empty">No fuel entries yet.</p>';
   H = hist('fuel', L, function (f) { return f.total; });
   return h + H.bar + '<p class="note">Tap an entry to edit it.</p>' + H.rows.map(function (f) {
@@ -172,13 +175,13 @@ function vFuel(a) {
 }
 function vFForm(a) {
   var f = edRec('fuel', mine(fuel, a)), lp = mine(fuel, a).sort(byDate).filter(function (x) { return x.price; })[0];
-  typed = !f && lp ? ['p'] : [];
+  typed = !f && lp ? ['p'] : []; fpre = !f && !!lp;
   return '<h1>' + (f ? 'Edit fuel' : 'Add fuel') + '</h1><div>' +
     fld('Date', '<input type="date" id="fd" value="' + (f ? f.date : today()) + '">') +
     fld('Litres', inp('fl', 'decimal', ' oninput="fc(\'l\')"' + vl(f && f.litres))) +
     fld('Price per litre (' + cfg.cur + ')', inp('fp', 'decimal', ' oninput="fc(\'p\')"' + (f ? vl(f.price) : lp ? ' value="' + lp.price + '"' : ''))) +
     fld('Total cost (' + cfg.cur + ')', inp('ft', 'decimal', ' oninput="fc(\'t\')"' + vl(f && f.total))) +
-    '<p class="note">' + (f ? 'If you change one of these, check the other two still add up.' : 'Enter any two of litres, price and total, and the third is worked out. You can also save just the total cost.') + '</p>' +
+    '<p class="note">' + (f ? 'If you change one of these, check the other two still add up.' : 'Enter any two of litres, price and total, and the third is worked out. To save just the total cost, leave litres empty: the price shown is from last time and is ignored then.') + '</p>' +
     fld('Odometer (optional)', inp('fo', 'numeric', vl(f && f.odo))) +
     '<label class="chk"><input type="checkbox" id="ffull"' + (f && f.full ? ' checked' : '') + '> Full tank</label>' +
     fld('Station (optional)', '<input type="text" id="fst" maxlength="60"' + vl(f && f.station) + '>') + fld('Note (optional)', '<input type="text" id="fnote" maxlength="120"' + vl(f && f.note) + '>') +
@@ -228,14 +231,14 @@ function pick(k, i) {
 function vAbout() {
   return '<h1>KiloCedi</h1><p class="sub">Version ' + VER + '</p><p><b>Know what every kilometre costs you.</b></p>' +
     '<p>KiloCedi is a simple tracker for ride-hailing drivers. It shows what your vehicle really costs to run, and what you take home after fuel.</p>' +
-    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as insurance, so your profit is fair.</li><li>Set service reminders, and expiry reminders for insurance and roadworthy, and see what is due.</li><li>See weekly and monthly reports, where your money goes, and download them as a spreadsheet.</li><li>Fix a mistake by tapping an entry to edit it, and look back at any month.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li><li>Lock the app with a PIN so nobody else can see your earnings.</li></ul>' +
+    '<h2>What you can do</h2><ul><li>Record earnings from the ride-hailing app or from your own clients.</li><li>Record every fuel fill-up and see your fuel economy.</li><li>Record repairs, parts, car wash, parking and other costs.</li><li>See your profit, cost per km and profit per hour for any day, week or month.</li><li>Add fixed costs such as phone data, and spread insurance and roadworthy renewals over their period, so your profit is fair.</li><li>Set service reminders, and expiry reminders for insurance and roadworthy, and see what is due.</li><li>See weekly and monthly reports, where your money goes, and download them as a spreadsheet.</li><li>Fix a mistake by tapping an entry to edit it, and look back at any month.</li><li>Keep several vehicles and switch between them.</li><li>Back up your data to a file and restore it later, even on a new phone.</li><li>Lock the app with a PIN so nobody else can see your earnings.</li><li>Work out a fair price for trips outside the app, set profit targets, and watch your fuel economy by fill-up.</li><li>Import past records from a spreadsheet (CSV).</li><li>Start and end a shift, and KiloCedi fills in your hours online and km.</li></ul>' +
     '<h2>Your data</h2><p>Everything stays on this phone, in this browser. There is no account, no tracking, and nothing is sent anywhere. The app works offline. Clearing your browser data, or using Reset everything, erases it, so download a backup now and then (More, then Settings).</p>';
 }
 function vSet() {
   return '<h1>Settings</h1><button class="ghost" onclick="tour(0)">Take the tour again</button>' +
     '<h2>Service reminders</h2>' + fld('Show \u201cdue soon\u201d when this much of the interval is left (%)', inp('sset', 'numeric', ' value="' + cfg.soon + '" onchange="setSoon()"')) + fld('Warn me this many days before insurance or roadworthy expires', inp('ssd', 'numeric', ' value="' + cfg.sd + '" onchange="setSd()"')) +
     '<p class="note">Reminders show when you open the app. A web app cannot wake your phone while it is closed.</p>' +
-    bkHtml() + pinHtml() + '<h2>Start over</h2><p class="note">Erases every vehicle, earnings, fuel, expense, fixed cost and reminder saved by KiloCedi on this phone, and sets the app back to how it was on first install. Other apps are not touched.</p>' +
+    tgSet() + bkHtml() + pinHtml() + '<h2>Start over</h2><p class="note">Erases every vehicle, earnings, fuel, expense, fixed cost and reminder saved by KiloCedi on this phone, and sets the app back to how it was on first install. Other apps are not touched.</p>' +
     '<button class="big danger" onclick="resetAll()">Reset everything</button>';
 }
 function vExp(a) {
@@ -276,14 +279,16 @@ function saveX() {
 }
 function vMore() {
   function r(t, p) { return '<button class="ml" onclick="go(\'' + p + '\')"><span>' + t + '</span><span>\u203a</span></button>'; }
-  return '<h1>More</h1>' + r('Reports', 'rep') + r('Fixed costs', 'fix') + r('Reminders', 'rem') + r('Vehicles', 'veh') + r('Settings', 'set') + r('About', 'about');
+  return '<h1>More</h1>' + r('Reports', 'rep') + r('Price helper', 'price') + r('Fixed costs', 'fix') + r('Reminders', 'rem') + r('Vehicles', 'veh') + r('Settings', 'set') + r('About', 'about');
 }
-var VIEWS = { home: vHome, earn: vEarn, eForm: vEForm, fuel: vFuel, fForm: vFForm, veh: vVeh, vForm: vVForm, about: vAbout, set: vSet, exp: vExp, xForm: vXForm, more: vMore, fix: vFix, fxForm: vFxForm, rem: vRem, rForm: vRForm, rDone: vRDone, cats: vCats, rep: vRep };
+var VIEWS = { home: vHome, earn: vEarn, eForm: vEForm, fuel: vFuel, fForm: vFForm, veh: vVeh, vForm: vVForm, about: vAbout, set: vSet, exp: vExp, xForm: vXForm, more: vMore, fix: vFix, fxForm: vFxForm, rem: vRem, rForm: vRForm, rDone: vRDone, cats: vCats, rep: vRep, price: vPrice, shStart: vShStart, shEnd: vShEnd };
 
 function render(keep) {
   var y = window.pageYOffset, a = act();
   if (!a && route !== 'vForm') route = 'vForm';
+  DK = {};
   if (ed && ed.r !== route) ed = null;
+  if (route !== 'eForm') shd = null;
   $('vehBtn').textContent = a ? a.name + ' \u25be' : 'KiloCedi';
   document.body.className = (cfg.hide ? 'hide ' : '') + (a ? '' : 'nobar');
   var tb = TAB[route] || 'more';
@@ -291,12 +296,12 @@ function render(keep) {
   $('view').innerHTML = VIEWS[route](a);
   window.scrollTo(0, keep ? y : 0);
 }
-var TAB = { home: 'home', earn: 'earn', eForm: 'earn', fuel: 'fuel', fForm: 'fuel', exp: 'exp', xForm: 'exp', cats: 'exp' };
+var TAB = { home: 'home', earn: 'earn', eForm: 'earn', fuel: 'fuel', fForm: 'fuel', exp: 'exp', xForm: 'exp', cats: 'exp', shStart: 'home', shEnd: 'home' };
 /* Fallback parent of each page, used only when the app has no record of where you came from. */
-var UP = { eForm: 'earn', fForm: 'fuel', xForm: 'exp', vForm: 'veh', fxForm: 'fix', rForm: 'rem', rDone: 'rem', cats: 'exp', fix: 'home', rem: 'home', earn: 'home', fuel: 'home', exp: 'home', more: 'home', veh: 'home', set: 'home', about: 'home', rep: 'home' };
+var UP = { eForm: 'earn', fForm: 'fuel', xForm: 'exp', vForm: 'veh', fxForm: 'fix', rForm: 'rem', rDone: 'rem', cats: 'exp', fix: 'home', rem: 'home', earn: 'home', fuel: 'home', exp: 'home', more: 'home', veh: 'home', set: 'home', about: 'home', rep: 'home', price: 'home', shStart: 'home', shEnd: 'home' };
 /* Pages you came from, newest last. Back returns to the last one, so Settings opened from More goes back to More,
    and Vehicles opened from Home goes back to Home. The five bottom-bar tabs start a fresh trail, and forms are never kept in it. */
-var trail = [], TABS = { home: 1, earn: 1, fuel: 1, exp: 1, more: 1 }, FORMS = { eForm: 1, fForm: 1, xForm: 1, vForm: 1, fxForm: 1, rForm: 1, rDone: 1 };
+var trail = [], TABS = { home: 1, earn: 1, fuel: 1, exp: 1, more: 1 }, FORMS = { eForm: 1, fForm: 1, xForm: 1, vForm: 1, fxForm: 1, rForm: 1, rDone: 1, shStart: 1, shEnd: 1 };
 function up() {
   if (route === 'vForm' && !vehicles.length) return null;
   return trail.length ? trail.pop() : UP[route] || null;
@@ -319,6 +324,7 @@ function useV(id) { cfg.active = id; sv('settings', cfg); go('home'); }
 
 /* Enter any two of litres (l), price (p), total (t): the third is calculated. */
 function fc(n) {
+  if (n === 'p') fpre = false;
   var i = typed.indexOf(n);
   if (i > -1) typed.splice(i, 1);
   typed.push(n);
@@ -327,7 +333,7 @@ function fc(n) {
   var l = num($v('fl')), p = num($v('fp')), t = num($v('ft')), o = typed.indexOf('l') < 0 ? 'l' : typed.indexOf('p') < 0 ? 'p' : 't';
   if (o === 't' && l != null && p != null) $('ft').value = c2(l * p).toFixed(2);
   else if (o === 'p' && l && t != null) $('fp').value = c2(t / l).toFixed(2);
-  else if (o === 'l' && p && t != null) $('fl').value = (Math.round(t / p * 100) / 100).toFixed(2);
+  else if (o === 'l' && !fpre && p && t != null) $('fl').value = (Math.round(t / p * 100) / 100).toFixed(2);
 }
 
 /* ---------- saving ---------- */
@@ -342,19 +348,21 @@ function saveE() {
   if (!d) return alert('Choose a date.');
   if (q) { net = num($v('fn')); if (net == null) return alert('Enter the net amount you received.'); }
   else { if (fa == null) return alert('Enter the total fares.'); net = fa - fe + ti; }
-  var km = num($v('fk')), od = num($v('fo'));
+  var km = num($v('fk')), od = num($v('fo')), ka = false;
   if (od != null) {
     var pv = prevOdo(a, d, sk);
     if (!odoOk(a, d, od, sk)) return;
-    if (km == null && od >= pv && pv > 0) km = od - pv;
+    if (km == null && od >= pv && pv > 0) { km = od - pv; ka = true; }
   }
-  o = { date: d, src: $v('fs'), quick: q, fares: q ? null : fa, fees: q ? null : fe, tips: q ? null : ti, net: c2(net), hours: num($v('fh')), trips: num($v('ftr')), km: km, odo: od, note: $v('fnote') };
+  o = { date: d, src: $v('fs'), quick: q, fares: q ? null : fa, fees: q ? null : fe, tips: q ? null : ti, net: c2(net), hours: num($v('fh')), trips: num($v('ftr')), km: km, ka: ka, odo: od, note: $v('fnote') };
   if (r) upd(r, o); else { o.id = uid(); o.v = a.id; earnings.push(o); }
+  if (shd) { cfg.sh = null; sv('settings', cfg); }
   sv('earnings', earnings); go('earn', 1);
 }
 function saveF() {
   var a = act(), d = $v('fd'), l = num($v('fl')), p = num($v('fp')), t = num($v('ft')), od = num($v('fo')), r = edRec('fuel', mine(fuel, a)), o;
   if (!d) return alert('Choose a date.');
+  if (fpre && l == null) p = null;
   if (t == null && l && p) t = c2(l * p);
   if (l == null && t && p) l = Math.round(t / p * 100) / 100;
   if (p == null && l && t) p = c2(t / l);
@@ -410,7 +418,7 @@ var curR = '', STL = ['OK', 'Due soon', 'Overdue'], STC = ['ok', 'soon', 'over']
 function dn(s) { var p = s.split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5); }
 function addM(s, n) { var p = s.split('-'), d = new Date(+p[0], +p[1] - 1 + n, 1), l = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(+p[2], l)); return ymd(d); }
 function curOdo(a) { return prevOdo(a, '9999-12-31'); }
-function fxDay(f) { return f.freq === 'week' ? f.amount / 7 : f.freq === 'month' ? f.amount * 12 / 365 : f.amount / 365; }
+function fxDay(f) { if (f.freq === 'span') return f.amount / Math.max(1, dn(f.end) - dn(f.start) + 1); return f.freq === 'week' ? f.amount / 7 : f.freq === 'month' ? f.amount * 12 / 365 : f.amount / 365; }
 /* Fixed costs in a period: only days from each cost's start to its end count, and days after today are not counted yet. */
 function fxShare(f, from, to) {
   var td = today();
@@ -426,22 +434,22 @@ function fxCost(a, from, to) {
 function fxSw(on) { var y = window.pageYOffset; cfg.fx = !!on; sv('settings', cfg); render(); window.scrollTo(0, y); }
 function vFix(a) {
   var td = today(), L = mine(fixed, a).sort(function (x, y) { return x.start < y.start ? 1 : -1; });
-  var h = '<h1>Fixed costs</h1><p class="sub">Costs that are not per trip, like insurance or phone data. They are spread evenly per day so your profit stays fair.</p>' +
+  var h = '<h1>Fixed costs</h1><p class="sub">Costs that repeat on a schedule, like phone data or a vehicle loan. They are spread evenly per day so your profit stays fair. For insurance and roadworthy, use Reminders and tap Renewed: each payment is spread over its own period.</p>' +
     '<label class="chk"><input type="checkbox"' + (cfg.fx ? ' checked' : '') + ' onchange="fxSw(this.checked)"> Include fixed costs in profit</label>' +
     '<button class="big" onclick="go(\'fxForm\')">+ Add fixed cost</button>';
   if (!L.length) return h + '<p class="empty">No fixed costs yet for ' + esc(a.name) + '.</p>';
   return h + '<p class="note">Tap a fixed cost to edit it.</p>' + L.map(function (f) {
     return '<div class="item"><button class="ed" aria-label="Edit ' + esc(f.name) + '" onclick="edit(\'fixed\',\'' + f.id + '\')"><b>' + esc(f.name) + '</b> ' + (f.end && f.end < td ? '<span class="tag">Ended</span>' : '') +
-      '<span class="sub">' + M(f.amount) + ' every ' + f.freq + ' \u00b7 about ' + M(fxDay(f)) + ' a day</span><span class="sub">From ' + f.start + (f.end ? ' to ' + f.end : '') + '</span></button>' +
-      ((!f.end || f.end >= td) && f.start <= td ? '<button class="sm" onclick="fxStop(\'' + f.id + '\')">Stop</button>' : '') +
+      '<span class="sub">' + (f.freq === 'span' ? M(f.amount) + ' paid once' : M(f.amount) + ' every ' + f.freq) + ' \u00b7 about ' + M(fxDay(f)) + ' a day</span><span class="sub">From ' + f.start + (f.end ? ' to ' + f.end : '') + '</span></button>' +
+      ((!f.end || f.end >= td) && f.start <= td && f.freq !== 'span' ? '<button class="sm" onclick="fxStop(\'' + f.id + '\')">Stop</button>' : '') +
       '<button class="x" aria-label="Delete fixed cost" onclick="delFx(\'' + f.id + '\')">\u2715</button></div>';
   }).join('');
 }
 function vFxForm(a) {
   var f = edRec('fixed', mine(fixed, a)), fq = f ? f.freq : 'month';
-  return '<h1>' + (f ? 'Edit fixed cost' : 'Add fixed cost') + '</h1><div>' + fld('Name', '<input type="text" id="fxn" maxlength="40" placeholder="For example Insurance"' + vl(f && f.name) + '>') +
+  return '<h1>' + (f ? 'Edit fixed cost' : 'Add fixed cost') + '</h1><div>' + fld('Name', '<input type="text" id="fxn" maxlength="40" placeholder="For example Phone data"' + vl(f && f.name) + '>') +
     fld('Amount (' + cfg.cur + ')', inp('fxa', 0, vl(f && f.amount))) +
-    fld('How often is it paid?', '<select id="fxf">' + [['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']].map(function (o) { return '<option value="' + o[0] + '"' + (fq === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
+    fld('How often is it paid?', '<select id="fxf">' + [['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year'], ['span', 'Paid once, spread over the dates']].map(function (o) { return '<option value="' + o[0] + '"' + (fq === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
     fld('Start date', '<input type="date" id="fxb" value="' + (f ? f.start : today()) + '">') + fld('End date (optional)', '<input type="date" id="fxe"' + vl(f && f.end) + '>') +
     '<p class="note">' + (f ? 'Changing the amount or the dates also changes your older profit figures.' : 'Only days from the start date count, so adding a cost does not change your older profit figures.') + '</p>' + fbt(f, 'saveFx', 'fix');
 }
@@ -451,6 +459,7 @@ function saveFx() {
   if (m == null || m <= 0) return alert('Enter the amount.');
   if (!b) return alert('Choose a start date.');
   if (e && e < b) return alert('The end date is before the start date.');
+  if ($v('fxf') === 'span' && !e) return alert('Choose the end date to spread this cost over.');
   var r = edRec('fixed', mine(fixed, a)), o = { name: n, amount: c2(m), freq: $v('fxf'), start: b, end: e || '' };
   if (r) upd(r, o); else { o.id = uid(); o.v = a.id; fixed.push(o); }
   sv('fixed', fixed); go('fix');
@@ -468,11 +477,11 @@ function delFx(id) {
 /* Reminder status: rank 0 OK, 1 due soon, 2 overdue. With both km and months, the one closer to due decides. */
 function remSt(a, r) {
   var o = { rank: 0, parts: [], none: !r.km && !r.mo && !r.ex }, sm = (cfg.soon || 10) / 100;
-  if (r.ex) { var xd = dn(r.ex) - dn(today()); o.parts.push(xd < 0 ? -xd + ' days over' : xd === 0 ? 'Expires today' : xd + ' days left'); o.rank = xd < 0 ? 2 : xd <= (cfg.sd || 30) ? 1 : 0; return o; }
+  if (r.ex) { var xd = dn(r.ex) - dn(today()); o.parts.push(xd < 0 ? dy(-xd) + ' over' : xd === 0 ? 'Expires today' : dy(xd) + ' left'); o.rank = xd < 0 ? 2 : xd <= (cfg.sd || 30) ? 1 : 0; return o; }
   if (o.none) return o;
   function chk(left, total, txt) { var k = left < 0 ? 2 : total > 0 && left / total <= sm ? 1 : 0; o.parts.push(txt); if (k > o.rank) o.rank = k; }
-  if (r.km) { var l = r.odo + r.km - curOdo(a); chk(l, r.km, l < 0 ? Math.round(-l) + ' km over' : Math.round(l) + ' km left'); }
-  if (r.mo) { var du = addM(r.date, r.mo), dl = dn(du) - dn(today()); chk(dl, dn(du) - dn(r.date), dl < 0 ? -dl + ' days over' : dl + ' days left'); }
+  if (r.km) { var l = r.odo + r.km - curOdo(a); var dk = dayKm(a); chk(l, r.km, l < 0 ? Math.round(-l) + ' km over' : Math.round(l) + ' km left' + (dk >= 5 && l > 0 ? ' (about ' + dy(Math.ceil(l / dk)) + ')' : '')); }
+  if (r.mo) { var du = addM(r.date, r.mo), dl = dn(du) - dn(today()); chk(dl, dn(du) - dn(r.date), dl < 0 ? dy(-dl) + ' over' : dy(dl) + ' left'); }
   return o;
 }
 function stTag(k) { return '<span class="tag ' + STC[k] + '"><b>' + STI[k] + ' ' + STL[k] + '</b></span>'; }
@@ -485,7 +494,7 @@ function remHome(a) {
     return '<button class="ml" onclick="go(\'rem\')"><span>' + esc(x.r.name) + '<span class="sub"> \u00b7 ' + x.s.parts.join(' \u00b7 ') + '</span></span>' + stTag(x.s.rank) + '</button>';
   }).join('');
   var oth = vehicles.filter(function (v) { return !v.arch && v.id !== a.id && dueList(v).length; });
-  if (oth.length) h += '<p class="note">' + oth.map(function (v) { return esc(v.name); }).join(', ') + (oth.length > 1 ? ' have' : ' has') + ' a service reminder due.</p>';
+  if (oth.length) h += '<p class="note">' + oth.map(function (v) { return esc(v.name); }).join(', ') + (oth.length > 1 ? ' have' : ' has') + ' a reminder due.</p>';
   return h;
 }
 function vRem(a) {
@@ -544,7 +553,7 @@ function vRDone(a) {
     bt = '<button class="big" onclick="saveRD()">Save</button><button class="ghost" onclick="go(\'rem\')">Cancel</button>';
   if (r.ex) return '<h1>Renewed</h1><p><b>' + esc(r.name) + '</b></p>' + fld('Date renewed', '<input type="date" id="rd" value="' + today() + '">') +
     fld('New expiry date', '<input type="date" id="rxe" value="' + addM(today(), 12) + '">') + '<p class="note">Check this date against your new certificate.</p>' +
-    fld('Amount paid (optional). It is saved as an expense.', inp('xa')) + '<p class="note">Enter what you paid this time, since the price can change.</p>' + sel + bt;
+    fld('Amount paid (optional)', inp('xa')) + '<p class="note">Enter what you paid this time, since the price can change.</p><label class="chk"><input type="checkbox" id="rsp" checked> Spread the cost evenly over the new period (recommended)</label><p class="note">Spread, it counts as a small daily cost instead of one big loss on the renewal day. Unticked, it is saved as one expense in the category below.</p>' + sel + bt;
   return '<h1>Mark as done</h1><p><b>' + esc(r.name) + '</b></p>' + fld('Date', '<input type="date" id="rd" value="' + today() + '">') +
     fld('Odometer now (km)', inp('ro', 'numeric', ' value="' + curOdo(a) + '"')) +
     fld('Cost (optional). It is saved as an expense.', inp('xa')) + sel + bt;
@@ -558,7 +567,10 @@ function saveRD() {
     if (!ne) return alert('Choose the new expiry date.');
     if (ne <= d) return alert('The new expiry date must be after the date renewed.');
     r.ex = ne; r.date = d;
-    if (amt != null && amt > 0) { expenses.push({ id: uid(), v: a.id, date: d, amount: c2(amt), cat: $v('xc'), odo: null, shop: '', note: r.name }); sv('expenses', expenses); }
+    if (amt != null && amt > 0) {
+      if ($('rsp').checked) { fixed.push({ id: uid(), v: a.id, name: r.name + ' renewal', amount: c2(amt), freq: 'span', start: d, end: ne }); sv('fixed', fixed); }
+      else { expenses.push({ id: uid(), v: a.id, date: d, amount: c2(amt), cat: $v('xc'), odo: null, shop: '', note: r.name }); sv('expenses', expenses); }
+    }
     sv('reminders', rems); return go('rem');
   }
   if (r.km && o == null) return alert('Enter the odometer reading.');
@@ -742,7 +754,7 @@ function bkHtml() {
   var g = bkAge();
   return '<h2>Backup and restore</h2><p class="note">Everything is stored only on this phone. Download a backup file now and then, and keep it somewhere safe, such as Google Drive or WhatsApp.</p>' +
     '<p class="note"><b>' + (g == null ? 'No backup made yet.' : 'Last backup: ' + esc(cfg.bk) + (g === 0 ? ' (today)' : g > 0 ? ' (' + g + (g === 1 ? ' day' : ' days') + ' ago)' : '')) + '</b></p>' +
-    '<button class="big" onclick="backup()">Download backup</button>' + (canShare() ? '<button class="ghost" onclick="shareBackup()">Share backup (WhatsApp, Drive\u2026)</button>' : '') + rsBtn();
+    '<button class="big" onclick="backup()">Download backup</button>' + (canShare() ? '<button class="ghost" onclick="shareBackup()">Share backup (WhatsApp, Drive\u2026)</button>' : '') + rsBtn() + impHtml();
 }
 /* Home reminder to back up: only once there is some data, and every 14 days. */
 function bkNudge() {
@@ -798,7 +810,7 @@ function cleanBackup(d) {
   vs.forEach(function (v) { vi[v.id] = 1; });
   var er = each(d.earnings, function (r) {
     if (!own(r) || !okD(r.date) || nn(r.net) == null) return null;
-    return { id: r.id, v: r.v, date: r.date, src: r.src === 'own' ? 'own' : 'app', quick: !!r.quick, fares: nn(r.fares), fees: nn(r.fees), tips: nn(r.tips), net: r.net, hours: nn(r.hours), trips: nn(r.trips), km: nn(r.km), odo: nn(r.odo), note: ss(r.note, 120) };
+    return { id: r.id, v: r.v, date: r.date, src: r.src === 'own' ? 'own' : 'app', quick: !!r.quick, fares: nn(r.fares), fees: nn(r.fees), tips: nn(r.tips), net: r.net, hours: nn(r.hours), trips: nn(r.trips), km: nn(r.km), ka: !!r.ka, odo: nn(r.odo), note: ss(r.note, 120) };
   });
   var fu = each(d.fuel, function (r) {
     if (!own(r) || !okD(r.date) || nn(r.total) == null) return null;
@@ -810,7 +822,7 @@ function cleanBackup(d) {
   });
   var fx = each(d.fixed, function (r) {
     var n = ss(r.name, 40).trim();
-    if (!own(r) || !n || !(nn(r.amount) > 0) || (r.freq !== 'week' && r.freq !== 'month' && r.freq !== 'year') || !okD(r.start)) return null;
+    if (!own(r) || !n || !(nn(r.amount) > 0) || (r.freq !== 'week' && r.freq !== 'month' && r.freq !== 'year' && r.freq !== 'span') || !okD(r.start) || (r.freq === 'span' && (!okD(r.end) || r.end < r.start))) return null;
     return { id: r.id, v: r.v, name: n, amount: r.amount, freq: r.freq, start: r.start, end: okD(r.end) ? r.end : '' };
   });
   var rm = each(d.reminders, function (r) {
@@ -822,7 +834,7 @@ function cleanBackup(d) {
   Object.keys(cm).forEach(function (k) { if (k !== '__proto__' && k.length <= 40) { var l = strs(cm[k], 40); if (l.length) cu.m[k] = l; } });
   var s = d.settings && typeof d.settings === 'object' ? d.settings : {};
   var st = { dv: 1, per: ['today', 'week', 'month', 'custom'].indexOf(s.per) > -1 ? s.per : 'today', hide: !!s.hide, fx: s.fx !== false,
-    soon: nn(s.soon) >= 1 && s.soon <= 50 ? Math.round(s.soon) : 10, sd: nn(s.sd) >= 1 && s.sd <= 365 ? Math.round(s.sd) : 30, active: okId(s.active) && vi[s.active] === 1 ? s.active : '', tour: 1 };
+    soon: nn(s.soon) >= 1 && s.soon <= 50 ? Math.round(s.soon) : 10, sd: nn(s.sd) >= 1 && s.sd <= 365 ? Math.round(s.sd) : 30, active: okId(s.active) && vi[s.active] === 1 ? s.active : '', tour: 1, tgd: nn(s.tgd) > 0 ? s.tgd : 0, tgw: nn(s.tgw) > 0 ? s.tgw : 0, tgm: nn(s.tgm) > 0 ? s.tgm : 0, mg: nn(s.mg) >= 0 && s.mg <= 500 ? s.mg : 30 };
   if (typeof s.cur === 'string' && /^[^<>&"']{1,8}$/.test(s.cur)) st.cur = s.cur;
   if (okD(s.from)) st.from = s.from;
   if (okD(s.to)) st.to = s.to;
@@ -869,6 +881,168 @@ function restoreText(txt) {
   go('home');
 }
 
+/* ---------- fuel trend, targets, price helper, CSV import (1.9.0) ---------- */
+function dy(n) { return n + (n === 1 ? ' day' : ' days'); }
+function ecoTrend() {
+  var s = ES.slice(-6), mx = 0, av = 0, la, pv = ES.slice(0, -1), h;
+  if (s.length < 2) return '';
+  s.forEach(function (x) { if (x.kpl > mx) mx = x.kpl; });
+  pv.forEach(function (x) { av += x.kpl; }); av = pv.length ? av / pv.length : 0; la = ES[ES.length - 1].kpl;
+  h = '<h2>Fuel economy by fill-up</h2>' + (pv.length >= 2 && la < av * 0.9 ? '<p class="note"><b>The latest fill-up is ' + Math.round((1 - la / av) * 100) + '% worse than your earlier average. Worth checking tyre pressure and the air filter.</b></p>' : '');
+  return h + s.slice().reverse().map(function (x) { return '<div class="brow"><div class="bl"><span>' + x.d + '</span><b>' + c2(x.kpl) + ' km/L</b></div>' + meter(mx ? x.kpl / mx * 100 : 0, 'in') + '</div>'; }).join('');
+}
+function tgHome(s) {
+  var t = { today: cfg.tgd, week: cfg.tgw, month: cfg.tgm }[cfg.per], p;
+  if (!t) return '';
+  p = s.profit / t * 100;
+  return '<div class="card brow"><div class="bl"><span>Profit target</span><b class="amt">' + M(Math.max(0, s.profit)) + ' of ' + M(t) + '</b></div>' + meter(p, p >= 100 ? 'in' : '') + '<div class="sub">' + (s.profit >= t ? 'Target reached.' : M(t - s.profit) + ' to go (' + Math.max(0, Math.round(p)) + '%).') + '</div></div>';
+}
+function tgSet() {
+  function f(l, k) { return fld(l, inp(k, 0, ' value="' + (cfg[k] || '') + '" onchange="setTg()"')); }
+  return '<h2>Profit targets</h2><p class="note">Optional. Home shows how far you are towards the target for the period you are viewing. Leave empty for none.</p>' + f('Per day (' + cfg.cur + ')', 'tgd') + f('Per week (' + cfg.cur + ')', 'tgw') + f('Per month (' + cfg.cur + ')', 'tgm');
+}
+function setTg() { ['tgd', 'tgw', 'tgm'].forEach(function (k) { var n = num($v(k)); cfg[k] = n > 0 && n < 1e9 ? c2(n) : 0; $(k).value = cfg[k] || ''; }); sv('settings', cfg); }
+function vPrice(a) {
+  var t = today(), pk = stats(a, addD(t, -29), t).cpk, h = '<h1>Price helper</h1><p class="sub">A fair price for a trip outside the ride-hailing app, from what your vehicle really costs per km over the last 30 days.</p>';
+  if (pk == null) return h + '<p class="empty">Not enough data yet. Record earnings with km, plus your fuel and expenses, and KiloCedi can work out your cost per km.</p>';
+  return h + card('Your cost per km', M(pk)) + fld('Trip distance (km)', inp('pkm', 0, ' oninput="prc()"')) +
+    '<label class="chk"><input type="checkbox" id="pbk" onchange="prc()"> I drive back empty (count the return km)</label>' +
+    fld('Profit on top of cost (%)', inp('pmg', 'numeric', ' value="' + cfg.mg + '" oninput="prc()"')) +
+    '<div class="grid">' + card('Break-even', '<span id="pbe">\u2014</span>') + card('Suggested price', '<span id="psg">\u2014</span>', 'in') + '</div>' +
+    '<p class="note">Break-even is only what the trip costs you. Add something for waiting, traffic and night driving. The figure changes as your costs change.</p>';
+}
+function prc() {
+  var a = act(), t = today(), pk = stats(a, addD(t, -29), t).cpk, km = num($v('pkm')), mg = num($v('pmg')), be;
+  if (mg != null && mg >= 0 && mg <= 500) { cfg.mg = mg; sv('settings', cfg); }
+  if (pk == null || !(km > 0)) { $('pbe').textContent = $('psg').textContent = '\u2014'; return; }
+  if ($('pbk').checked) km *= 2;
+  be = km * pk; $('pbe').textContent = M(be); $('psg').textContent = M(Math.ceil(be * (1 + cfg.mg / 100)));
+}
+function impHtml() {
+  return '<h2>Import history</h2><p class="note">Add past records from a spreadsheet saved as CSV, such as your KiloCedi export. The first row needs Date, Type (Earnings, Fuel or Expense) and Amount. Optional: Category, Litres, Price per litre, Odometer, Km, Hours online, Place, Note. Records go to the active vehicle, and rows already in KiloCedi are skipped.</p><button class="ghost" onclick="$(\'cf\').click()">Import from a CSV file</button><input type="file" id="cf" accept=".csv,text/csv" hidden onchange="impFile(this)">';
+}
+function csvRows(s) {
+  var rows = [], r = [], f = '', q = false, i, c;
+  s = s.replace(/^\ufeff/, '');
+  function end() { r.push(f); f = ''; if (r.length > 1 || r[0] !== '') rows.push(r); r = []; }
+  for (i = 0; i < s.length; i++) {
+    c = s.charAt(i);
+    if (q) { if (c === '"') { if (s.charAt(i + 1) === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { r.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && s.charAt(i + 1) === '\n') i++; end(); }
+    else f += c;
+  }
+  end();
+  return rows;
+}
+function impDate(x) {
+  var m = String(x).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), y, mo, d, t;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else { m = String(x).trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/); if (!m) return ''; d = +m[1]; mo = +m[2]; y = +m[3]; }
+  t = new Date(y, mo - 1, d);
+  return y > 1999 && y < 2100 && t.getMonth() === mo - 1 && t.getDate() === d ? y + '-' + p2(mo) + '-' + p2(d) : '';
+}
+function impNum(x) {
+  var s = String(x).replace(/[^0-9.,\-]/g, ''), v;
+  s = /^-?\d+,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+  v = parseFloat(s);
+  return isNaN(v) ? null : v;
+}
+function impFile(el) {
+  var f = el.files && el.files[0], r;
+  if (!f) return;
+  if (f.size > 5e6) { el.value = ''; return alert('That file is too big to import. Split it into smaller files.'); }
+  r = new FileReader();
+  r.onerror = function () { el.value = ''; alert('Could not read that file.'); };
+  r.onload = function () { el.value = ''; impText(String(r.result)); };
+  r.readAsText(f);
+}
+function impText(txt) {
+  var R = csvRows(txt), a = act(), ix = Object.create(null), add = { e: [], f: [], x: [] }, seen = Object.create(null), bad = 0, dup = 0, nc = [], i;
+  if (R.length < 2) return alert('That file has no rows to import.');
+  if (R.length > 5001) return alert('That file has more than 5000 rows. Split it into smaller files.');
+  R[0].forEach(function (h, j) { h = h.trim().toLowerCase().replace(/\s*\(.*\)\s*$/, ''); if (!(h in ix)) ix[h] = j; });
+  if (!('date' in ix) || !('type' in ix) || !('amount' in ix)) return alert('The first row must have the column names Date, Type and Amount.');
+  function g(r, k) { return k in ix && ix[k] < r.length ? r[ix[k]].trim().replace(/^'(?=[=+\-@])/, '') : ''; }
+  function sig(k, d, v, c, n) { return [k, d, c2(v).toFixed(2), c.toLowerCase(), n.toLowerCase()].join('|'); }
+  function pos(x) { return x != null && x > 0 ? x : null; }
+  mine(earnings, a).forEach(function (e) { seen[sig('e', e.date, e.net, e.src, e.note || '')] = 1; });
+  mine(fuel, a).forEach(function (x) { seen[sig('f', x.date, x.total, '', x.note || '')] = 1; });
+  mine(expenses, a).forEach(function (x) { seen[sig('x', x.date, x.amount, x.cat, x.note || '')] = 1; });
+  for (i = 1; i < R.length; i++) {
+    var r = R[i], t = g(r, 'type').toLowerCase(), d = impDate(g(r, 'date')), v = impNum(g(r, 'amount')), c = g(r, 'category'), n = g(r, 'note').slice(0, 120), od = pos(impNum(g(r, 'odometer'))), pl = g(r, 'place').slice(0, 60), k, o;
+    if (t.indexOf('fixed') === 0) continue;
+    k = /^(earn|income)/.test(t) ? 'e' : /^fuel/.test(t) ? 'f' : /^(exp|cost)/.test(t) ? 'x' : '';
+    if (!d || !k || v == null || v === 0) { bad++; continue; }
+    v = c2(Math.abs(v));
+    if (k === 'e') {
+      o = { id: uid(), v: a.id, date: d, src: /own/i.test(c) ? 'own' : 'app', quick: true, fares: null, fees: null, tips: null, net: v, hours: pos(impNum(g(r, 'hours online'))), trips: null, km: pos(impNum(g(r, 'km'))), ka: false, odo: od, note: n };
+      if (seen[sig('e', d, v, o.src, n)]) { dup++; continue; }
+    } else if (k === 'f') {
+      o = { id: uid(), v: a.id, date: d, litres: pos(impNum(g(r, 'litres'))), price: pos(impNum(g(r, 'price per litre'))), total: v, odo: od, full: /full/i.test(c), station: pl, note: n };
+      if (seen[sig('f', d, v, '', n)]) { dup++; continue; }
+    } else {
+      c = c.slice(0, 60) || 'Other';
+      var ex = cats().concat(nc).filter(function (z) { return z.toLowerCase() === c.toLowerCase(); })[0];
+      if (ex) c = ex; else nc.push(c);
+      o = { id: uid(), v: a.id, date: d, amount: v, cat: c, odo: od, shop: pl, note: n };
+      if (seen[sig('x', d, v, c, n)]) { dup++; continue; }
+    }
+    add[k].push(o);
+  }
+  if (!(add.e.length || add.f.length || add.x.length)) return alert('Nothing new to import.' + (dup ? ' All ' + dup + ' rows are already in KiloCedi.' : '') + (bad ? ' ' + bad + ' row(s) could not be read.' : ''));
+  if (!confirm('Import ' + add.e.length + ' earnings, ' + add.f.length + ' fuel and ' + add.x.length + ' expense entries into ' + a.name + '?' + (dup ? ' ' + dup + ' already here and will be skipped.' : '') + (bad ? ' ' + bad + ' row(s) could not be read and will be skipped.' : ''))) return;
+  earnings = earnings.concat(add.e); fuel = fuel.concat(add.f); expenses = expenses.concat(add.x); nc.forEach(function (z) { custom.c.push(z); });
+  sv('earnings', earnings); sv('fuel', fuel); sv('expenses', expenses); sv('custom', custom);
+  alert('Imported ' + (add.e.length + add.f.length + add.x.length) + ' entries.'); go('home');
+}
+
+/* ---------- shift timer and service date estimate (1.11.0) ---------- */
+function shift() { var h = cfg.sh; return h && typeof h === 'object' && isFinite(h.s) && vehicles.some(function (v) { return v.id === h.v; }) ? h : null; }
+function clk(ms) { var d = new Date(ms); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+function shDur(h) { var ms = Math.max(0, Date.now() - h.s); return Math.floor(ms / 36e5) + ' h ' + Math.floor(ms % 36e5 / 6e4) + ' min'; }
+function dayKm(a) {
+  var t = today(), f = addD(t, -29), k = 0;
+  if (DK[a.id] == null) { mine(earnings, a).forEach(function (e) { if (e.date >= f && e.date <= t) k += e.km || 0; }); DK[a.id] = k / 30; }
+  return DK[a.id];
+}
+function shHome(a) {
+  var h = shift(), v;
+  if (!h) return '<button class="ghost" onclick="go(\'shStart\')">Start shift</button>';
+  if (h.v !== a.id) { v = vehicles.filter(function (x) { return x.id === h.v; })[0]; return '<p class="note">A shift is running on ' + esc(v.name) + '. Switch to that vehicle to end it.</p>'; }
+  return '<div class="card"><div class="lbl">Shift running since ' + clk(h.s) + '</div><div class="val" id="shel">' + shDur(h) + '</div></div><button class="big" onclick="go(\'shEnd\')">End shift</button>';
+}
+function vShStart(a) {
+  if (shift()) { route = 'home'; return vHome(a); }
+  return '<h1>Start shift</h1><p class="sub">KiloCedi counts your hours online from now until you end the shift.</p>' + fld('Odometer now (km)', inp('so', 'numeric', ' value="' + curOdo(a) + '"')) +
+    '<button class="big" onclick="shGo()">Start shift</button><button class="ghost" onclick="go(\'home\')">Cancel</button>';
+}
+function shGo() {
+  var a = act(), od = num($v('so'));
+  if (od == null || od < 0) return alert('Enter the odometer reading.');
+  if (!odoOk(a, today(), od, '')) return;
+  cfg.sh = { s: Date.now(), d: today(), o: od, v: a.id }; sv('settings', cfg); go('home');
+}
+function vShEnd(a) {
+  var h = shift();
+  if (!h || h.v !== a.id) { route = 'home'; return vHome(a); }
+  return '<h1>End shift</h1><p>Started <b>' + clk(h.s) + '</b> \u00b7 ' + shDur(h) + ' online</p>' + fld('Odometer now (km)', inp('eo', 'numeric', ' value="' + curOdo(a) + '"')) +
+    '<p class="note">Next you add the fares. Hours online and km are filled in for you, and you can still change them.</p>' +
+    '<button class="big" onclick="shFin()">Continue to earnings</button><button class="ghost" onclick="go(\'home\')">Back</button><button class="ghost" onclick="shDrop()">Discard this shift</button>';
+}
+function shFin() {
+  var h = shift(), od = num($v('eo')), hr, km = null;
+  if (!h) return go('home');
+  if (od != null && h.o != null && od < h.o) return alert('The odometer is lower than when you started (' + h.o + ').');
+  hr = c2((Date.now() - h.s) / 36e5);
+  if (hr > 20 && !confirm('This shift has been running ' + hr + ' hours. Did you forget to end it? Continue anyway?')) return;
+  if (od != null && h.o != null) km = c2(od - h.o);
+  shd = { date: h.d, hours: hr, km: km, odo: od }; go('eForm');
+}
+function shDrop() { if (confirm('Discard this shift? Nothing is saved.')) { cfg.sh = null; sv('settings', cfg); go('home'); } }
+setInterval(function () { var e = $('shel'), h = shift(); if (e && h) e.textContent = shDur(h); }, 30000);
+
 /* ---------- PIN lock ---------- */
 /* A screen lock, not encryption: the PIN is stored only as a salted scrambled value in its own key, and is never put in backup files. */
 var lock = ld('lock', null), pk = null, pt = 0;
@@ -888,6 +1062,7 @@ function pinHide() { pk = null; clearTimeout(pt); var l = $('lock'); l.hidden = 
 function pinDraw() {
   var l = $('lock'), w, i, k = '', d = '', ti, su, ck;
   if (!pk) return;
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (x) {}
   clearTimeout(pt);
   ck = pk.m === 'in' || pk.m === 'chk';
   w = ck ? pinWait() : 0;
@@ -965,8 +1140,9 @@ var TOUR = [
   ['The bottom bar', 'Use the bar at the bottom to move around: Home, Earnings, Fuel, Expenses, and More for vehicles, settings and about.'],
   ['Add earnings', 'In Earnings, record money from the ride-hailing app or from your own clients. In quick mode you only type the net amount. Made a mistake? Tap the entry to edit it.'],
   ['Add fuel and expenses', 'Record each fill-up in Fuel: enter any two of litres, price and total, and the third is worked out. Tick Full tank and add your odometer to see your fuel economy. Use Expenses for repairs, parts, car wash, parking and more.'],
-  ['Fixed costs and reminders', 'Under More, add fixed costs like insurance so your profit is fair. Add service reminders, for example oil and filter every 7,500 km, and KiloCedi shows on Home when one is due. For insurance and roadworthy, enter the expiry date and KiloCedi warns you before it runs out.'],
+  ['Fixed costs and reminders', 'Under More, add fixed costs like phone data so your profit is fair. Add service reminders, for example oil and filter every 7,500 km, and KiloCedi shows on Home when one is due. For insurance and roadworthy, enter the expiry date and KiloCedi warns you before it runs out. When you renew, the cost is spread over the new period.'],
   ['Home', 'Home shows your profit, cost per km and profit per hour for today, this week, this month, or any dates you pick. Tap the eye at the top right to blur your amounts.'],
+  ['Shifts', 'Tap Start shift on Home when you begin driving and End shift when you stop. KiloCedi fills in your hours online and km for the earnings entry.'],
   ['Reports', 'Under More, open Reports to see a summary for any week, month or dates you pick, where your money goes, and how each week or month compares. You can also download a report as a spreadsheet.'],
   ['Back up your data', 'Your records live only on this phone. Under More, then Settings, tap Download backup now and then. Home reminds you when a backup is due. If you lose the phone or clear the browser, restore from that file.'],
   ['Lock the app', 'Under More, then Settings, you can set a 4-digit PIN so nobody else can see your earnings. KiloCedi asks for it each time you open the app or come back to it. If you forget it, the only way back in is to reset and restore your backup file, so keep a backup.'],
